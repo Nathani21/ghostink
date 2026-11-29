@@ -4,7 +4,7 @@
 
 Encrypt a message with a password, then hide it in a QR code, a photo or plain text. Runs entirely in your browser.
 
-> **Being rebuilt as a website.** The original Python desktop app (Caesar, Reverse and Base64 with QR export) is at tag [v1.1](https://github.com/Nathani21/ghostink/tree/v1.1).
+> **Work in progress.** These features are planned; the site is currently an empty scaffold. The original Python desktop app (Caesar, Reverse and Base64 with QR export) is at tag [v1.1](https://github.com/Nathani21/ghostink/tree/v1.1).
 
 ## Run it locally
 
