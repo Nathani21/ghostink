@@ -120,8 +120,12 @@ sealPassword.addEventListener('input', () => {
   sealHint.hidden = hint === null
 })
 
-// A sealed result no longer matches once the inputs change
+// Each edit makes a new revision. A seal that finishes after an edit belongs to
+// the old inputs (say, the old password), so its result is thrown away.
+let sealRevision = 0
+
 sealForm.addEventListener('input', () => {
+  sealRevision++
   sealResult.hidden = true
   sealError.textContent = ''
 })
@@ -138,9 +142,13 @@ sealForm.addEventListener('submit', async (event) => {
     sealError.textContent = checked.error
     return
   }
+  const revision = sealRevision
   setBusy(sealSubmit, true, 'Seal message', 'Sealing…')
   try {
     const sealed = await seal(checked.value.message, checked.value.password)
+    if (revision !== sealRevision) {
+      return // the form changed while sealing
+    }
     if (!sealed.ok) {
       sealError.textContent = sealed.error
       return
@@ -166,7 +174,11 @@ const openOutput = byId('open-output', HTMLDivElement)
 wireShowButton(byId('open-show', HTMLButtonElement), [openPassword])
 wireCopyButton(byId('open-copy', HTMLButtonElement), byId('open-copy-status', HTMLParagraphElement), () => openOutput.textContent ?? '')
 
+// Same idea as sealRevision: an open that finishes after an edit is thrown away
+let openRevision = 0
+
 openForm.addEventListener('input', () => {
+  openRevision++
   openResult.hidden = true
   openOutput.textContent = ''
   openError.textContent = ''
@@ -180,9 +192,13 @@ openForm.addEventListener('submit', async (event) => {
     openError.textContent = checked.error
     return
   }
+  const revision = openRevision
   setBusy(openSubmit, true, 'Open message', 'Opening…')
   try {
     const opened = await unseal(checked.value.sealed, checked.value.password)
+    if (revision !== openRevision) {
+      return // the form changed while opening
+    }
     if (!opened.ok) {
       openError.textContent = opened.error
       return
