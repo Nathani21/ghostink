@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: en-US
+tone_instructions: "Explain the why behind each suggestion. The author is learning, so keep it clear and concrete."
+
+reviews:
+  profile: chill
+  high_level_summary: true
+  poem: false
+  auto_review:
+    enabled: true
+    drafts: false
+  path_filters:
+    - "!**/*.png"
+    - "!**/*.svg"
+    - "!**/package-lock.json"
+    - "!dist/**"
+  path_instructions:
+    - path: "src/lib/**/*.ts"
+      instructions: >-
+        Pure logic. Must not touch the DOM (no document, window, canvas or localStorage), so it runs in Node under Vitest.
+        Every exported function needs a doc comment and tests in a matching .test.ts file in the same PR.
+        Cryptography: use Web Crypto (crypto.subtle) and well-known libraries only, never hand-written ciphers or hashes (the classic ciphers module is the one labelled exception).
+        Salts, nonces and keys must come from crypto.getRandomValues, never Math.random; functions may take a randomBytes parameter for tests, defaulting to crypto.getRandomValues.
+        Never log or keep passwords, keys or plaintext. A wrong password and tampered data must give the same error message.
+        Base64 decoding must reject invalid characters instead of skipping them.
+    - path: "src/**/*.test.ts"
+      instructions: >-
+        Tests should cover edge cases: empty input, Unicode and emoji, wrong password, tampered or truncated data, and boundary values.
+    - path: "src/**/*.ts"
+      instructions: >-
+        Use textContent, never innerHTML, for any text from the user, a file or storage.
+        Do not send or store secrets: no fetch of user data, nothing secret in localStorage.
+    - path: ".github/workflows/**"
+      instructions: >-
+        The job must stay named "test", because branch protection requires that check.
+
+chat:
+  auto_reply: true
