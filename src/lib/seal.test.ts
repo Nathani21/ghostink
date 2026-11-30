@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { base64Encode, makePackage } from './classic'
 import {
+  BROKEN_CHARACTER,
   DEFAULT_ITERATIONS,
   MAX_ITERATIONS,
   NEWER_VERSION,
@@ -9,6 +10,7 @@ import {
   WRONG_PASSWORD_OR_CHANGED,
   base64UrlToBytes,
   bytesToBase64Url,
+  hasLoneSurrogate,
   seal,
   unseal,
 } from './seal'
@@ -116,9 +118,31 @@ describe('seal and unseal', () => {
   })
 })
 
+describe('hasLoneSurrogate', () => {
+  it.each(['', 'plain', 'Café', '😀', 'a😀b👨‍👩‍👧'])('accepts %j', (text) => {
+    expect(hasLoneSurrogate(text)).toBe(false)
+  })
+
+  it.each(['\uD800', '\uDC00', 'a\uD83Db', 'a\uDE00b', '\uDE00\uD83D', '😀\uD800'])(
+    'finds the lone surrogate in %j',
+    (text) => {
+      expect(hasLoneSurrogate(text)).toBe(true)
+    },
+  )
+})
+
 describe('seal rejects bad input', () => {
   it('needs a password', async () => {
     expect(await seal('hi', '', FAST)).toEqual({ ok: false, error: PASSWORD_REQUIRED })
+  })
+
+  // TextEncoder would quietly turn these into U+FFFD, so the message would not survive
+  it.each(['\uD800', 'abc\uDC00', 'x\uD83D'])('refuses a message with a lone surrogate %j', async (message) => {
+    expect(await seal(message, 'pw', FAST)).toEqual({ ok: false, error: BROKEN_CHARACTER })
+  })
+
+  it('refuses a password with a lone surrogate', async () => {
+    expect(await seal('hi', 'pw\uD800', FAST)).toEqual({ ok: false, error: BROKEN_CHARACTER })
   })
 
   it.each([0, -1, 1.5, MAX_ITERATIONS + 1, Number.NaN])('throws for iterations %s', async (iterations) => {
@@ -142,6 +166,12 @@ describe('unseal rejects wrong passwords and changed packages', () => {
     expect(await unseal(sealed, 'password')).toEqual({ ok: false, error: WRONG_PASSWORD_OR_CHANGED })
   })
 
+  it('refuses a password with a lone surrogate instead of treating it as U+FFFD', async () => {
+    // Without the check, "\uD800" and "\uFFFD" would encode to the same bytes and open this
+    const sealed = await sealOk('secret', '\uFFFD')
+    expect(await unseal(sealed, '\uD800')).toEqual({ ok: false, error: BROKEN_CHARACTER })
+  })
+
   it('asks for a password when it is empty', async () => {
     const sealed = await sealOk('secret', 'pw')
     expect(await unseal(sealed, '')).toEqual({ ok: false, error: PASSWORD_REQUIRED })
@@ -153,7 +183,12 @@ describe('unseal rejects wrong passwords and changed packages', () => {
       const changed = original.slice()
       changed[i] ^= 0x01
       const result = await unseal(bytesToBase64Url(changed), 'pw')
-      expect(result.ok).toBe(false)
+      if (i < 3) {
+        // "GI" or the version byte changed: no longer recognisable as a v1 package
+        expect(result).toEqual({ ok: false, error: NOT_A_PACKAGE })
+      } else {
+        expect(result).toEqual({ ok: false, error: WRONG_PASSWORD_OR_CHANGED })
+      }
     }
   })
 
@@ -170,7 +205,9 @@ describe('unseal rejects wrong passwords and changed packages', () => {
     const original = toBytes(await sealOk('hello', 'pw'))
     for (let length = 0; length < original.length; length++) {
       const result = await unseal(bytesToBase64Url(original.slice(0, length)), 'pw')
-      expect(result.ok).toBe(false)
+      // Once "GI" and the version are there, a cut-off package reads as changed
+      const error = length < 3 ? NOT_A_PACKAGE : WRONG_PASSWORD_OR_CHANGED
+      expect(result).toEqual({ ok: false, error })
     }
   })
 })
@@ -198,15 +235,22 @@ describe('unseal rejects things that are not packages', () => {
     expect(await unseal(await headerWith({ 2: 2 }), 'pw')).toEqual({ ok: false, error: NEWER_VERSION })
   })
 
-  const badHeaders: [string, Record<number, number>][] = [
-    ['version 0', { 2: 0 }],
+  it('rejects version 0 as not a package', async () => {
+    expect(await unseal(await headerWith({ 2: 0 }), 'pw')).toEqual({ ok: false, error: NOT_A_PACKAGE })
+  })
+
+  // A damaged v1 header gives the same error as a wrong password
+  const damagedHeaders: [string, Record<number, number>][] = [
     ['an unknown key derivation', { 3: 2 }],
     ['zero iterations', { 4: 0, 5: 0, 6: 0, 7: 0 }],
     ['too many iterations', { 4: 0xff, 5: 0xff, 6: 0xff, 7: 0xff }],
   ]
 
-  it.each(badHeaders)('rejects %s without trying to decrypt', async (_label, changes) => {
-    expect(await unseal(await headerWith(changes), 'pw')).toEqual({ ok: false, error: NOT_A_PACKAGE })
+  it.each(damagedHeaders)('treats %s as changed', async (_label, changes) => {
+    expect(await unseal(await headerWith(changes), 'pw')).toEqual({
+      ok: false,
+      error: WRONG_PASSWORD_OR_CHANGED,
+    })
   })
 })
 

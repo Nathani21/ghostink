@@ -41,6 +41,7 @@ export const WRONG_PASSWORD_OR_CHANGED = 'Wrong password, or the message was cha
 export const NOT_A_PACKAGE = 'This is not a ghostink package'
 export const NEWER_VERSION = 'This package was made by a newer version of ghostink'
 export const PASSWORD_REQUIRED = 'Enter a password'
+export const BROKEN_CHARACTER = 'The message or password contains a broken character'
 
 export type RandomBytes = (length: number) => Uint8Array<ArrayBuffer>
 
@@ -70,6 +71,15 @@ export function base64UrlToBytes(text: string): Result<Uint8Array<ArrayBuffer>> 
     return bytes
   }
   return { ok: true, value: new Uint8Array(bytes.value) }
+}
+
+// A lone half of a surrogate pair (e.g. "\uD800") is not real text. TextEncoder would turn it
+// into U+FFFD, so the message would change and different passwords would give the same key.
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/
+
+/** True if `text` contains half of a surrogate pair on its own. */
+export function hasLoneSurrogate(text: string): boolean {
+  return LONE_SURROGATE.test(text)
 }
 
 // Accented letters can be typed as one character or two (e + accent); NFC makes them match
@@ -111,6 +121,9 @@ export async function seal(
   if (password.length === 0) {
     return { ok: false, error: PASSWORD_REQUIRED }
   }
+  if (hasLoneSurrogate(message) || hasLoneSurrogate(password)) {
+    return { ok: false, error: BROKEN_CHARACTER }
+  }
   const randomBytes = options.randomBytes ?? secureRandomBytes
   const salt = randomBytes(SALT_LENGTH)
   const nonce = randomBytes(NONCE_LENGTH)
@@ -141,7 +154,8 @@ export async function seal(
 
 /**
  * Open a package made by `seal` with the same password. Whitespace around it is ignored.
- * A wrong password and a changed package give the same error.
+ * Once the text is recognised as a v1 package ("GI" and version 1), any damage to it
+ * gives the same error as a wrong password: the header is part of what GCM checks.
  */
 export async function unseal(packageText: string, password: string): Promise<Result<string>> {
   const decoded = base64UrlToBytes(packageText.trim())
@@ -155,19 +169,25 @@ export async function unseal(packageText: string, password: string): Promise<Res
   if (bytes[2] > FORMAT_VERSION) {
     return { ok: false, error: NEWER_VERSION }
   }
-  if (
-    bytes[2] !== FORMAT_VERSION ||
-    bytes.length < HEADER_LENGTH + TAG_LENGTH ||
-    bytes[3] !== KDF_PBKDF2_SHA256
-  ) {
-    return { ok: false, error: NOT_A_PACKAGE }
-  }
-  const iterations = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(4)
-  if (iterations < 1 || iterations > MAX_ITERATIONS) {
+  if (bytes[2] !== FORMAT_VERSION) {
     return { ok: false, error: NOT_A_PACKAGE }
   }
   if (password.length === 0) {
     return { ok: false, error: PASSWORD_REQUIRED }
+  }
+  if (hasLoneSurrogate(password)) {
+    return { ok: false, error: BROKEN_CHARACTER }
+  }
+
+  // A recognised v1 package from here on: damage reads the same as a wrong password
+  const changed = { ok: false, error: WRONG_PASSWORD_OR_CHANGED } as const
+  if (bytes.length < HEADER_LENGTH + TAG_LENGTH || bytes[3] !== KDF_PBKDF2_SHA256) {
+    return changed
+  }
+  // Checked before any key derivation, so a huge count can't freeze the page
+  const iterations = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(4)
+  if (iterations < 1 || iterations > MAX_ITERATIONS) {
+    return changed
   }
 
   const header = bytes.slice(0, HEADER_LENGTH)
@@ -184,13 +204,13 @@ export async function unseal(packageText: string, password: string): Promise<Res
       ciphertext,
     )
   } catch {
-    return { ok: false, error: WRONG_PASSWORD_OR_CHANGED }
+    return changed
   }
   try {
     const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(plaintext)
     return { ok: true, value: text }
   } catch {
     // Only reachable if someone sealed non-UTF-8 bytes with the right key
-    return { ok: false, error: WRONG_PASSWORD_OR_CHANGED }
+    return changed
   }
 }
