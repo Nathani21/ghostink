@@ -3,11 +3,81 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Encrypt a message with a password, then hide it in plain sight." />
+    <meta name="description" content="Seal a message with a password, right in your browser. Only someone with the password can read it." />
     <title>ghostink</title>
   </head>
   <body>
-    <div id="app"></div>
+    <main class="page">
+      <header class="masthead">
+        <h1 class="wordmark">ghostink</h1>
+        <p class="lede">Seal a message with a password. Only someone with the password can read it.</p>
+      </header>
+
+      <div class="modes" role="tablist" aria-label="What do you want to do?">
+        <button type="button" role="tab" id="tab-seal" aria-controls="panel-seal" aria-selected="true">Seal</button>
+        <button type="button" role="tab" id="tab-open" aria-controls="panel-open" aria-selected="false" tabindex="-1">Open</button>
+      </div>
+
+      <section id="panel-seal" class="panel" role="tabpanel" aria-labelledby="tab-seal">
+        <form id="seal-form" class="sheet" novalidate>
+          <label for="seal-message">Message</label>
+          <textarea id="seal-message" rows="6" dir="auto"></textarea>
+
+          <div class="password-row">
+            <label for="seal-password">Password</label>
+            <button type="button" class="reveal" id="seal-show" aria-pressed="false" aria-controls="seal-password seal-confirm">Show</button>
+          </div>
+          <input id="seal-password" type="password" autocomplete="off" spellcheck="false" aria-describedby="seal-hint" />
+          <p id="seal-hint" class="hint" hidden></p>
+
+          <label for="seal-confirm">Type the password again</label>
+          <input id="seal-confirm" type="password" autocomplete="off" spellcheck="false" />
+
+          <p id="seal-error" class="error" role="alert"></p>
+          <button type="submit" class="primary" id="seal-submit">Seal message</button>
+        </form>
+
+        <section id="seal-result" class="result" aria-labelledby="seal-result-title" hidden>
+          <div class="result-head">
+            <h2 id="seal-result-title">Sealed message</h2>
+            <button type="button" class="copy" id="seal-copy">Copy</button>
+          </div>
+          <textarea id="seal-output" class="ink code" rows="4" readonly spellcheck="false" aria-labelledby="seal-result-title"></textarea>
+          <p class="note">Send this text, and share the password some other way. Anyone with both can read it.</p>
+          <p id="seal-copy-status" class="status" role="status"></p>
+        </section>
+      </section>
+
+      <section id="panel-open" class="panel" role="tabpanel" aria-labelledby="tab-open" hidden>
+        <form id="open-form" class="sheet" novalidate>
+          <label for="open-sealed">Sealed message</label>
+          <textarea id="open-sealed" class="code" rows="4" spellcheck="false"></textarea>
+
+          <div class="password-row">
+            <label for="open-password">Password</label>
+            <button type="button" class="reveal" id="open-show" aria-pressed="false" aria-controls="open-password">Show</button>
+          </div>
+          <input id="open-password" type="password" autocomplete="off" spellcheck="false" />
+
+          <p id="open-error" class="error" role="alert"></p>
+          <button type="submit" class="primary" id="open-submit">Open message</button>
+        </form>
+
+        <section id="open-result" class="result" aria-labelledby="open-result-title" hidden>
+          <div class="result-head">
+            <h2 id="open-result-title">Message</h2>
+            <button type="button" class="copy" id="open-copy">Copy</button>
+          </div>
+          <div id="open-output" class="ink message" tabindex="0" dir="auto"></div>
+          <p id="open-copy-status" class="status" role="status"></p>
+        </section>
+      </section>
+
+      <footer class="footer">
+        <p>Everything happens in your browser. Nothing you type is sent anywhere or saved.</p>
+        <p>AES-256-GCM encryption, with the key made from your password by PBKDF2 (600,000 rounds). A learning project, not audited.</p>
+      </footer>
+    </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
