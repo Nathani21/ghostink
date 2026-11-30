@@ -173,8 +173,11 @@ export function openPackage(packageText: string): Result<OpenedPackage> {
   }
 
   const algorithm = meta.alg
+  if (typeof algorithm !== 'string') {
+    return invalid
+  }
   if (!isClassicAlgorithm(algorithm)) {
-    return { ok: false, error: `Unknown algorithm in package: ${String(algorithm)}` }
+    return { ok: false, error: `Unknown algorithm in package: ${algorithm}` }
   }
 
   if (algorithm === 'Caesar') {

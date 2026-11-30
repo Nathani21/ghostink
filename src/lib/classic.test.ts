@@ -201,6 +201,11 @@ describe('openPackage rejects bad packages', () => {
     ['meta that is null', { msg: 'abc', meta: null }],
     ['a list instead of an object', ['abc']],
     ['null', null],
+    ['a missing algorithm', { msg: 'abc', meta: {} }],
+    ['a missing meta', { msg: 'abc' }],
+    ['a number as the algorithm', { msg: 'abc', meta: { alg: 3 } }],
+    // String() on this object throws, so it must be rejected before formatting the error
+    ['an algorithm object that cannot become text', { msg: 'abc', meta: { alg: { toString: null } } }],
   ]
 
   it.each(badPayloads)('rejects %s', (_label, payload) => {
