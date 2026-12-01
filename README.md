@@ -27,6 +27,7 @@ The encryption is real (AES-256-GCM via the browser's Web Crypto), but this is a
 - A wrong password and a changed message give the same error, so neither gives the other away
 - A hint for short passwords, Show/Hide for password fields, and Copy buttons
 - Light and dark mode (follows your system), works on phones, keyboard friendly, links to each tab (`#seal`, `#open`)
+- **Share link:** a link that opens ghostink with the sealed message filled in. The message sits after the `#`, which browsers never send to a server, and the password is never in it
 
 ## How it works
 
@@ -65,7 +66,7 @@ npm run dev
 npm test
 ```
 
-143 tests cover the encryption (round trips, every single-byte change, every truncation, wrong passwords, broken characters), the classic ciphers, and the form checks. CI runs them, plus a type-check and build, on every pull request.
+166 tests cover the encryption (round trips, every single-byte change, every truncation, wrong passwords, broken characters), the classic ciphers, share links, and the form checks. CI runs them, plus a type-check and build, on every pull request.
 
 ## Roadmap
 

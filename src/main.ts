@@ -1,6 +1,7 @@
 import './style.css'
 import { checkOpenForm, checkSealForm, passwordHint } from './lib/forms'
 import { seal, unseal } from './lib/seal'
+import { SHARE_PREFIX, makeShareLink, readSharedPackage } from './lib/share'
 
 /** Find an element by id, or fail loudly if the page and the code disagree. */
 function byId<T extends HTMLElement>(id: string, type: new () => T): T {
@@ -11,7 +12,7 @@ function byId<T extends HTMLElement>(id: string, type: new () => T): T {
   return element
 }
 
-// ---------- Tabs: Seal and Open, each with its own link (#seal, #open) ----------
+// ---------- Tabs: Seal and Open, each with its own link (#seal, #open, #open=<sealed>) ----------
 
 type Mode = 'seal' | 'open'
 const MODES: readonly Mode[] = ['seal', 'open']
@@ -26,7 +27,7 @@ const panels: Record<Mode, HTMLElement> = {
 }
 
 function modeFromHash(): Mode {
-  return location.hash === '#open' ? 'open' : 'seal'
+  return location.hash === '#open' || location.hash.startsWith(SHARE_PREFIX) ? 'open' : 'seal'
 }
 
 function showMode(mode: Mode): void {
@@ -53,7 +54,10 @@ for (const mode of MODES) {
     }
   })
 }
-window.addEventListener('hashchange', () => showMode(modeFromHash()))
+window.addEventListener('hashchange', () => {
+  showMode(modeFromHash())
+  loadSharedLink()
+})
 showMode(modeFromHash())
 
 // ---------- Shared helpers ----------
@@ -77,19 +81,26 @@ function reveal(element: HTMLElement): void {
   element.classList.add('developing')
 }
 
-function wireCopyButton(button: HTMLButtonElement, status: HTMLElement, getText: () => string): void {
+function wireCopyButton(
+  button: HTMLButtonElement,
+  status: HTMLElement,
+  getText: () => string,
+  failMessage: (text: string) => string = () => "Couldn't copy. Select the text and copy it yourself.",
+): void {
+  const label = button.textContent ?? 'Copy'
   let resetTimer: number | undefined
   button.addEventListener('click', async () => {
     window.clearTimeout(resetTimer)
+    const text = getText()
     try {
-      await navigator.clipboard.writeText(getText())
+      await navigator.clipboard.writeText(text)
       button.textContent = 'Copied'
       status.textContent = ''
     } catch {
-      status.textContent = "Couldn't copy. Select the text and copy it yourself."
+      status.textContent = failMessage(text)
     }
     resetTimer = window.setTimeout(() => {
-      button.textContent = 'Copy'
+      button.textContent = label
     }, 2000)
   })
 }
@@ -112,7 +123,14 @@ const sealResult = byId('seal-result', HTMLElement)
 const sealOutput = byId('seal-output', HTMLTextAreaElement)
 
 wireShowButton(byId('seal-show', HTMLButtonElement), [sealPassword, sealConfirm])
-wireCopyButton(byId('seal-copy', HTMLButtonElement), byId('seal-copy-status', HTMLParagraphElement), () => sealOutput.value)
+const sealCopyStatus = byId('seal-copy-status', HTMLParagraphElement)
+wireCopyButton(byId('seal-copy', HTMLButtonElement), sealCopyStatus, () => sealOutput.value)
+wireCopyButton(
+  byId('seal-copy-link', HTMLButtonElement),
+  sealCopyStatus,
+  () => makeShareLink(location.origin, sealOutput.value),
+  (link) => `Couldn't copy. Select this link and copy it yourself: ${link}`,
+)
 
 sealPassword.addEventListener('input', () => {
   const hint = passwordHint(sealPassword.value)
@@ -210,3 +228,30 @@ openForm.addEventListener('submit', async (event) => {
     setBusy(openSubmit, false, 'Open message', 'Opening…')
   }
 })
+
+// ---------- Share links: #open=<sealed> fills in the Open tab ----------
+
+/**
+ * If the page was opened from a share link, put its sealed message in the Open form,
+ * then tidy the address bar back to #open so the long link isn't left on show.
+ */
+function loadSharedLink(): void {
+  const shared = readSharedPackage(location.hash)
+  if (shared === null) {
+    return
+  }
+  history.replaceState(null, '', '#open')
+  openRevision++ // an open still running belongs to whatever was there before
+  openResult.hidden = true
+  openOutput.textContent = ''
+  if (!shared.ok) {
+    openSealed.value = ''
+    openError.textContent = shared.error
+    return
+  }
+  openSealed.value = shared.value
+  openError.textContent = ''
+  openPassword.focus()
+}
+
+loadSharedLink()
