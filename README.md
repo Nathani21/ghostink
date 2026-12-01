@@ -67,7 +67,7 @@ npm run dev
 npm test
 ```
 
-193 tests cover the encryption (round trips, every single-byte change, every truncation, wrong passwords, broken characters), the classic ciphers, QR codes, share links, and the form checks. CI runs them, plus a type-check and build, on every pull request.
+219 tests cover the encryption (round trips, every single-byte change, every truncation, wrong passwords, broken characters), the classic ciphers, QR codes, share links, and the form checks. CI runs them, plus a type-check and build, on every pull request.
 
 ## Roadmap
 
