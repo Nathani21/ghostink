@@ -72,4 +72,28 @@ describe('makeQrGrid', () => {
   it('refuses text too long for any QR code', () => {
     expect(makeQrGrid('A'.repeat(5000))).toEqual({ ok: false, error: QR_TOO_LONG })
   })
+
+  it('refuses empty text as a programming mistake', () => {
+    expect(() => makeQrGrid('')).toThrow('needs some text')
+  })
+
+  it('encodes Unicode and emoji (as UTF-8 bytes)', () => {
+    const grid = gridOf('Café naïve 😀 مرحبا 你好')
+    expect(hasFinder(grid, 0, 0) && grid.dark(grid.size - 8, 8)).toBe(true)
+  })
+
+  // The largest QR code (version 40, 177 x 177) holds 2,331 bytes at level M.
+  // Lower-case letters can only use byte mode, so this is the exact boundary.
+  it('fits 2,331 bytes in the largest code at level M', () => {
+    expect(gridOf('a'.repeat(2331)).size).toBe(177)
+  })
+
+  it('refuses one byte more than the largest code holds', () => {
+    expect(makeQrGrid('a'.repeat(2332))).toEqual({ ok: false, error: QR_TOO_LONG })
+  })
+
+  it('counts bytes, not characters: 1,166 two-byte letters are one byte too many', () => {
+    expect(gridOf('é'.repeat(1165)).size).toBe(177) // 2,330 bytes
+    expect(makeQrGrid('é'.repeat(1166))).toEqual({ ok: false, error: QR_TOO_LONG }) // 2,332 bytes
+  })
 })

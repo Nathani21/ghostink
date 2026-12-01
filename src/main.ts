@@ -1,6 +1,7 @@
 import './style.css'
 import { checkOpenForm, checkSealForm, passwordHint } from './lib/forms'
 import { seal, unseal } from './lib/seal'
+import type { Result } from './lib/classic'
 import { SHARE_PREFIX, makeShareLink, readSharedPackage } from './lib/share'
 import { drawingSize, pngBytes, svgPath } from './lib/qr-image'
 import type { QrGrid } from './lib/qr-image'
@@ -83,17 +84,23 @@ function reveal(element: HTMLElement): void {
   element.classList.add('developing')
 }
 
+/** A Copy button. `getText` may fail (say, a message too long for a link): its error is shown instead. */
 function wireCopyButton(
   button: HTMLButtonElement,
   status: HTMLElement,
-  getText: () => string,
+  getText: () => Result<string>,
   failMessage: (text: string) => string = () => "Couldn't copy. Select the text and copy it yourself.",
 ): void {
   const label = button.textContent ?? 'Copy'
   let resetTimer: number | undefined
   button.addEventListener('click', async () => {
     window.clearTimeout(resetTimer)
-    const text = getText()
+    const made = getText()
+    if (!made.ok) {
+      status.textContent = made.error
+      return
+    }
+    const text = made.value
     try {
       await navigator.clipboard.writeText(text)
       button.textContent = 'Copied'
@@ -126,7 +133,7 @@ const sealOutput = byId('seal-output', HTMLTextAreaElement)
 
 wireShowButton(byId('seal-show', HTMLButtonElement), [sealPassword, sealConfirm])
 const sealCopyStatus = byId('seal-copy-status', HTMLParagraphElement)
-wireCopyButton(byId('seal-copy', HTMLButtonElement), sealCopyStatus, () => sealOutput.value)
+wireCopyButton(byId('seal-copy', HTMLButtonElement), sealCopyStatus, () => ({ ok: true, value: sealOutput.value }))
 wireCopyButton(
   byId('seal-copy-link', HTMLButtonElement),
   sealCopyStatus,
@@ -192,6 +199,9 @@ const qrPanel = byId('seal-qr-panel', HTMLDivElement)
 const qrImage = byId('seal-qr', HTMLDivElement)
 const qrError = byId('seal-qr-error', HTMLParagraphElement)
 let qrGrid: QrGrid | null = null
+// Bumped by hideQr, which runs whenever the sealed message changes (edit or new seal).
+// A QR that finishes loading after a bump belongs to an old message and is dropped.
+let qrRequest = 0
 
 /** An SVG of the grid, drawn with DOM methods (no innerHTML, no data: images). */
 function qrSvg(grid: QrGrid): SVGSVGElement {
@@ -214,6 +224,7 @@ function qrSvg(grid: QrGrid): SVGSVGElement {
 
 /** Close the QR panel and forget its code (called whenever the sealed message changes). */
 function hideQr(): void {
+  qrRequest++
   qrPanel.hidden = true
   qrError.hidden = true
   qrError.textContent = ''
@@ -224,15 +235,22 @@ function hideQr(): void {
 }
 
 async function showQr(): Promise<void> {
-  const revision = sealRevision
-  const link = makeShareLink(location.origin, sealOutput.value)
+  const request = qrRequest
+  qrError.hidden = true // each attempt shows only its own error
+  qrError.textContent = ''
   qrToggle.disabled = true
   try {
-    const { makeQrGrid } = await import('./lib/qr')
-    if (revision !== sealRevision || sealResult.hidden) {
-      return // the form changed while the QR maker was loading
+    const link = makeShareLink(location.origin, sealOutput.value)
+    if (!link.ok) {
+      qrError.textContent = link.error
+      qrError.hidden = false
+      return
     }
-    const made = makeQrGrid(link)
+    const { makeQrGrid } = await import('./lib/qr')
+    if (request !== qrRequest || sealResult.hidden) {
+      return // the sealed message changed while the QR maker was loading
+    }
+    const made = makeQrGrid(link.value)
     if (!made.ok) {
       qrError.textContent = made.error
       qrError.hidden = false
@@ -244,7 +262,8 @@ async function showQr(): Promise<void> {
     qrToggle.setAttribute('aria-expanded', 'true')
     qrToggle.textContent = 'Hide QR code'
   } catch {
-    qrError.textContent = "Couldn't load the QR maker. Check your connection and try again."
+    // Browsers remember a failed import() for the life of the page, so only a reload retries it
+    qrError.textContent = "Couldn't load the QR maker. Check your connection, then reload the page."
     qrError.hidden = false
   } finally {
     qrToggle.disabled = false
@@ -285,7 +304,10 @@ const openResult = byId('open-result', HTMLElement)
 const openOutput = byId('open-output', HTMLDivElement)
 
 wireShowButton(byId('open-show', HTMLButtonElement), [openPassword])
-wireCopyButton(byId('open-copy', HTMLButtonElement), byId('open-copy-status', HTMLParagraphElement), () => openOutput.textContent ?? '')
+wireCopyButton(byId('open-copy', HTMLButtonElement), byId('open-copy-status', HTMLParagraphElement), () => ({
+  ok: true,
+  value: openOutput.textContent ?? '',
+}))
 
 // Same idea as sealRevision: an open that finishes after an edit is thrown away
 let openRevision = 0
