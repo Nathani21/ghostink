@@ -2,9 +2,51 @@
 
 ![Tests](https://github.com/Nathani21/ghostink/actions/workflows/tests.yml/badge.svg)
 
-Encrypt a message with a password, then hide it in a QR code, a photo or plain text. Runs entirely in your browser.
+Seal a message with a password, right in your browser. Only someone with the password can read it.
 
-> **Work in progress.** Sealing and opening messages works; hiding them in QR codes and photos is coming next. The original Python desktop app (Caesar, Reverse and Base64 with QR export) is at tag [v1.1](https://github.com/Nathani21/ghostink/tree/v1.1).
+**Try it: [ghostink-nathani.vercel.app](https://ghostink-nathani.vercel.app)**
+
+Want to see it open something? Go to **Open**, paste this sealed message, and use the password `correct horse battery staple`:
+
+```
+R0kBAQAJJ8B3gNRF1p5SEBE4_UJEqpQ4mKmqqe8UYRv7BKMXdGs2eukaxAA0NAl593aWeM1SjfvfJqTTHkQXU_3jerndNOYAd_jLktTFiP7IHVuJCaGLob_gVzvz4pN-xzc
+```
+
+![ghostink after sealing a message](docs/screenshot.png)
+
+## Your data
+
+Everything happens in your browser. Your message and password are never sent anywhere or saved: there is no server code and no database, and the site's Content-Security-Policy only lets the page talk to itself.
+
+The encryption is real (AES-256-GCM via the browser's Web Crypto), but this is a learning project that hasn't been audited. Don't trust it with anything that would hurt you if it leaked.
+
+## Features
+
+- **Seal:** type a message and a password (twice, so a typo doesn't lock you out) and get a block of text you can send anywhere
+- **Open:** paste a sealed message and the password to read it
+- A wrong password and a changed message give the same error, so neither gives the other away
+- A hint for short passwords, Show/Hide for password fields, and Copy buttons
+- Light and dark mode (follows your system), works on phones, keyboard friendly, links to each tab (`#seal`, `#open`)
+
+## How it works
+
+1. Your password is turned into a 256-bit key with **PBKDF2-SHA256, 600,000 rounds** ([OWASP's recommendation](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)) and a random 16-byte salt. The rounds make guessing passwords slow.
+2. The message is encrypted with **AES-256-GCM** and a random 12-byte nonce. GCM also detects any change to the sealed message.
+3. Everything is packed into one block and written as Base64url text (safe in links, chats and QR codes):
+
+| Bytes | What |
+|---|---|
+| 2 | `GI` (marks a ghostink message) |
+| 1 | Format version (1) |
+| 1 | Key method (1 = PBKDF2-SHA256) |
+| 4 | Rounds (600,000) |
+| 16 | Salt |
+| 12 | Nonce |
+| rest | Encrypted message + 16-byte check tag |
+
+The first 36 bytes are also checked by GCM, so changing the version, rounds or salt makes opening fail too. That's why every sealed message starts with `R0kBAQAJJ8`: it's `GI`, version 1, PBKDF2 and 600,000 written in Base64.
+
+The format is pinned by a test, and cross-checked with Python's `cryptography` library, which opens ghostink messages and produces the same bytes.
 
 ## Run it locally
 
@@ -21,6 +63,20 @@ npm run dev
 npm test
 ```
 
+143 tests cover the encryption (round trips, every single-byte change, every truncation, wrong passwords, broken characters), the classic ciphers, and the form checks. CI runs them, plus a type-check and build, on every pull request.
+
+## Roadmap
+
+- Make and read QR codes of sealed messages
+- Hide a sealed message inside a PNG photo
+- A QR code that scans as an ordinary link but carries a sealed message in its pixels
+- Hide a message in invisible characters inside normal text
+- A Cipher Lab: the classic Caesar, Reverse and Base64 encodings, and how to crack them
+
+## Credits
+
+ghostink started as a Python desktop app (Caesar, Reverse and Base64 with QR export), built to learn GitHub, testing and releases. That version is at tag [v1.1](https://github.com/Nathani21/ghostink/tree/v1.1).
+
 ## License
 
-See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).
