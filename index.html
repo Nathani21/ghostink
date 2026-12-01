@@ -43,10 +43,13 @@
         <section id="seal-result" class="result" aria-labelledby="seal-result-title" hidden>
           <div class="result-head">
             <h2 id="seal-result-title">Sealed message</h2>
-            <button type="button" class="copy" id="seal-copy">Copy</button>
+            <div class="actions">
+              <button type="button" class="copy" id="seal-copy">Copy</button>
+              <button type="button" class="copy" id="seal-copy-link">Copy link</button>
+            </div>
           </div>
           <textarea id="seal-output" class="ink code" rows="4" readonly spellcheck="false" aria-labelledby="seal-result-title"></textarea>
-          <p class="note">Send this text, and share the password some other way. Anyone with both can read it.</p>
+          <p class="note">Send the text or the link, and share the password some other way. Anyone with both can read it.</p>
           <p id="seal-copy-status" class="status" role="status"></p>
         </section>
       </section>
@@ -78,6 +81,7 @@
 
       <footer class="footer">
         <p>Everything happens in your browser. Nothing you type is sent anywhere or saved.</p>
+        <p>Share links carry the sealed message after the #, a part of the address browsers never send to any server. The password is never in the link.</p>
         <p>AES-256-GCM encryption, with the key made from your password by PBKDF2 (600,000 rounds). A learning project, not audited.</p>
       </footer>
     </main>
