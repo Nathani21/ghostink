@@ -244,7 +244,19 @@ describe('inflateLimited', () => {
     expect(await inflateLimited(bomb, 30_100)).toBe(null)
   })
 
+  it('gives back empty output for an empty payload, even with a limit of 0', async () => {
+    const out = await inflateLimited(await zlib(new Uint8Array(0)), 0)
+    expect(out?.length).toBe(0)
+  })
+
+  // A real zlib stream with its 4-byte checksum cut off: the header and data are fine,
+  // so this only fails when the decompressor finds the stream ended too early
+  it('throws for a zlib stream that is cut short', async () => {
+    const full = await zlib(text)
+    await expect(inflateLimited(full.subarray(0, full.length - 4), 10_000)).rejects.toThrow()
+  })
+
   it('throws for data that is not zlib', async () => {
-    await expect(inflateLimited(new TextEncoder().encode('not zlib data'), 1000)).rejects.toThrow('')
+    await expect(inflateLimited(new TextEncoder().encode('not zlib data'), 1000)).rejects.toThrow()
   })
 })
