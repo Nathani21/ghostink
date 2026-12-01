@@ -54,6 +54,38 @@ async function readAll(stream: ReadableStream<Uint8Array<ArrayBuffer>>, limit: n
   return out
 }
 
+/**
+ * Compressed data goes into the decompressor this many bytes at a time. Deflate
+ * expands by at most about 1,032 times, so one slice can't produce more than ~4 MB
+ * before the size check sees it.
+ */
+export const INFLATE_SLICE = 4096
+
+/**
+ * Decompress zlib data, stopping with null once the output passes `limit` bytes.
+ * The input is written in small slices, each waiting for the reader to catch up
+ * (backpressure), so a "zip bomb" is stopped early instead of being expanded whole.
+ * Throws if the data isn't valid zlib.
+ */
+export async function inflateLimited(
+  data: Uint8Array<ArrayBuffer>,
+  limit: number,
+  sliceSize = INFLATE_SLICE,
+): Promise<Uint8Array<ArrayBuffer> | null> {
+  const decompressor = new DecompressionStream('deflate')
+  const writer = decompressor.writable.getWriter()
+  const feeding = (async () => {
+    for (let at = 0; at < data.length; at += sliceSize) {
+      await writer.write(data.subarray(at, at + sliceSize))
+    }
+    await writer.close()
+  })()
+  // Stopping early cancels the stream, which makes the remaining writes fail: expected.
+  // Bad data shows up through the reader below, so the writer's error isn't needed here.
+  feeding.catch(() => {})
+  return readAll(decompressor.readable, limit)
+}
+
 function streamOf(bytes: Uint8Array<ArrayBuffer>): ReadableStream<BufferSource> {
   return new ReadableStream<BufferSource>({
     start(controller) {
@@ -148,7 +180,7 @@ export async function decodePng(file: Uint8Array): Promise<Result<RgbImage>> {
   const expected = height * (1 + stride)
   let raw: Uint8Array | null
   try {
-    raw = await readAll(streamOf(concat(idat)).pipeThrough(new DecompressionStream('deflate')), expected)
+    raw = await inflateLimited(concat(idat), expected)
   } catch {
     return { ok: false, error: DAMAGED_PNG }
   }

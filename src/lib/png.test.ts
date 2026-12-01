@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { DAMAGED_PNG, MAX_PIXELS, NOT_PNG, TOO_LARGE, UNSUPPORTED_PNG, decodePng, encodePng } from './png'
+import {
+  DAMAGED_PNG,
+  INFLATE_SLICE,
+  MAX_PIXELS,
+  NOT_PNG,
+  TOO_LARGE,
+  UNSUPPORTED_PNG,
+  decodePng,
+  encodePng,
+  inflateLimited,
+} from './png'
 import type { RgbImage } from './png'
 
 // Made with Python's zlib and its own PNG filter code (not this module), and
@@ -200,5 +210,41 @@ describe('encodePng', () => {
     ['too few bytes', { width: 2, height: 2, rgb: new Uint8Array(11) }],
   ])('throws for %s', async (_label, image) => {
     await expect(encodePng(image)).rejects.toThrow('must be')
+  })
+})
+
+describe('inflateLimited', () => {
+  async function zlib(data: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
+    const stream = new Blob([data]).stream().pipeThrough(new CompressionStream('deflate'))
+    return new Uint8Array(await new Response(stream).arrayBuffer())
+  }
+
+  const text = new TextEncoder().encode('ghostink '.repeat(500))
+
+  it('feeds small slices (4 KB)', () => {
+    expect(INFLATE_SLICE).toBe(4096)
+  })
+
+  it.each([1, 7, 4096, 1_000_000])('gives back the data exactly with %i-byte slices', async (slice) => {
+    const out = await inflateLimited(await zlib(text), 10_000, slice)
+    expect(out !== null && out.length === text.length && out.every((v, i) => v === text[i])).toBe(true)
+  })
+
+  it('allows output exactly at the limit', async () => {
+    expect((await inflateLimited(await zlib(text), text.length))?.length).toBe(text.length)
+  })
+
+  it('stops with null one byte past the limit', async () => {
+    expect(await inflateLimited(await zlib(text), text.length - 1)).toBe(null)
+  })
+
+  it('stops a bomb: 64 MB of zeros, limit 30 KB', async () => {
+    const bomb = await zlib(new Uint8Array(64 * 1024 * 1024))
+    expect(bomb.length < 100_000).toBe(true) // about 64 KB of input
+    expect(await inflateLimited(bomb, 30_100)).toBe(null)
+  })
+
+  it('throws for data that is not zlib', async () => {
+    await expect(inflateLimited(new TextEncoder().encode('not zlib data'), 1000)).rejects.toThrow('')
   })
 })
