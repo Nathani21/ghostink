@@ -2,6 +2,8 @@ import './style.css'
 import { checkOpenForm, checkSealForm, passwordHint } from './lib/forms'
 import { seal, unseal } from './lib/seal'
 import { SHARE_PREFIX, makeShareLink, readSharedPackage } from './lib/share'
+import { drawingSize, pngBytes, svgPath } from './lib/qr-image'
+import type { QrGrid } from './lib/qr-image'
 
 /** Find an element by id, or fail loudly if the page and the code disagree. */
 function byId<T extends HTMLElement>(id: string, type: new () => T): T {
@@ -144,6 +146,7 @@ let sealRevision = 0
 
 sealForm.addEventListener('input', () => {
   sealRevision++
+  hideQr()
   sealResult.hidden = true
   sealError.textContent = ''
 })
@@ -171,12 +174,104 @@ sealForm.addEventListener('submit', async (event) => {
       sealError.textContent = sealed.error
       return
     }
+    hideQr()
     sealOutput.value = sealed.value
     sealResult.hidden = false
     reveal(sealOutput)
   } finally {
     setBusy(sealSubmit, false, 'Seal message', 'Sealing…')
   }
+})
+
+// ---------- QR code of the share link (the QR library loads on first use) ----------
+
+const SVG_NS = 'http://www.w3.org/2000/svg'
+const QR_PIXELS_PER_MODULE = 8
+const qrToggle = byId('seal-qr-toggle', HTMLButtonElement)
+const qrPanel = byId('seal-qr-panel', HTMLDivElement)
+const qrImage = byId('seal-qr', HTMLDivElement)
+const qrError = byId('seal-qr-error', HTMLParagraphElement)
+let qrGrid: QrGrid | null = null
+
+/** An SVG of the grid, drawn with DOM methods (no innerHTML, no data: images). */
+function qrSvg(grid: QrGrid): SVGSVGElement {
+  const n = String(drawingSize(grid))
+  const svg = document.createElementNS(SVG_NS, 'svg')
+  svg.setAttribute('viewBox', `0 0 ${n} ${n}`)
+  svg.setAttribute('shape-rendering', 'crispEdges')
+  svg.setAttribute('role', 'img')
+  svg.setAttribute('aria-label', 'QR code of the share link')
+  const background = document.createElementNS(SVG_NS, 'rect')
+  background.setAttribute('width', n)
+  background.setAttribute('height', n)
+  background.setAttribute('fill', '#ffffff')
+  const modules = document.createElementNS(SVG_NS, 'path')
+  modules.setAttribute('d', svgPath(grid))
+  modules.setAttribute('fill', '#17132b')
+  svg.append(background, modules)
+  return svg
+}
+
+/** Close the QR panel and forget its code (called whenever the sealed message changes). */
+function hideQr(): void {
+  qrPanel.hidden = true
+  qrError.hidden = true
+  qrError.textContent = ''
+  qrImage.replaceChildren()
+  qrGrid = null
+  qrToggle.setAttribute('aria-expanded', 'false')
+  qrToggle.textContent = 'QR code'
+}
+
+async function showQr(): Promise<void> {
+  const revision = sealRevision
+  const link = makeShareLink(location.origin, sealOutput.value)
+  qrToggle.disabled = true
+  try {
+    const { makeQrGrid } = await import('./lib/qr')
+    if (revision !== sealRevision || sealResult.hidden) {
+      return // the form changed while the QR maker was loading
+    }
+    const made = makeQrGrid(link)
+    if (!made.ok) {
+      qrError.textContent = made.error
+      qrError.hidden = false
+      return
+    }
+    qrGrid = made.value
+    qrImage.replaceChildren(qrSvg(made.value))
+    qrPanel.hidden = false
+    qrToggle.setAttribute('aria-expanded', 'true')
+    qrToggle.textContent = 'Hide QR code'
+  } catch {
+    qrError.textContent = "Couldn't load the QR maker. Check your connection and try again."
+    qrError.hidden = false
+  } finally {
+    qrToggle.disabled = false
+  }
+}
+
+qrToggle.addEventListener('click', () => {
+  if (qrPanel.hidden) {
+    void showQr()
+  } else {
+    hideQr()
+  }
+})
+
+byId('seal-qr-download', HTMLButtonElement).addEventListener('click', () => {
+  if (qrGrid === null) {
+    return
+  }
+  const png = pngBytes(qrGrid, QR_PIXELS_PER_MODULE)
+  const url = URL.createObjectURL(new Blob([png], { type: 'image/png' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = 'ghostink-qr.png'
+  document.body.append(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 })
 
 // ---------- Open ----------

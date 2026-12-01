@@ -203,14 +203,16 @@ button {
 
 .result-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0 1rem;
 }
 
 .actions {
   display: flex;
-  gap: 1.25rem;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
 }
 
 .result h2 {
@@ -233,6 +235,24 @@ button {
   font-size: 1.125rem;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* QR codes stay dark on white in both themes: scanners read that best */
+.qr-panel {
+  margin-top: 1.25rem;
+}
+
+.qr {
+  width: min(100%, 17rem);
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: #ffffff;
+}
+
+.qr svg {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 
 .note,
