@@ -15,19 +15,24 @@ export const SHARE_PREFIX = '#open='
 export const MAX_SHARED_LENGTH = 100_000
 
 export const DAMAGED_LINK = "This link is damaged: it doesn't contain a whole sealed message."
+export const TOO_LONG_FOR_LINK = 'This message is too long for a share link or QR code. Copy the text instead.'
 
 const BASE64URL = /^[A-Za-z0-9_-]+$/
 
 /**
  * Build a share link for a sealed message, e.g. "https://example.app/#open=R0kB…".
  * `origin` is the site's origin without a trailing slash (`location.origin`).
- * Throws RangeError if `sealed` isn't Base64url text, which `seal()` always produces.
+ * Fails for a sealed message over MAX_SHARED_LENGTH (a very long message), and
+ * throws RangeError if `sealed` isn't Base64url text, which `seal()` always produces.
  */
-export function makeShareLink(origin: string, sealed: string): string {
-  if (!BASE64URL.test(sealed) || sealed.length > MAX_SHARED_LENGTH) {
+export function makeShareLink(origin: string, sealed: string): Result<string> {
+  if (!BASE64URL.test(sealed)) {
     throw new RangeError('Only a sealed message can go in a share link')
   }
-  return `${origin}/${SHARE_PREFIX}${sealed}`
+  if (sealed.length > MAX_SHARED_LENGTH) {
+    return { ok: false, error: TOO_LONG_FOR_LINK }
+  }
+  return { ok: true, value: `${origin}/${SHARE_PREFIX}${sealed}` }
 }
 
 /**

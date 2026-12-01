@@ -9,13 +9,17 @@ import QRCode from 'qrcode'
 import type { Result } from './classic'
 import type { QrGrid } from './qr-image'
 
-export const QR_TOO_LONG = 'This message is too long for a QR code. Share the link or the text instead.'
+export const QR_TOO_LONG = 'This message is too long for a QR code. Copy the link or the text instead.'
 
 /**
  * The QR code for `text` at error correction level M (about 15% of the code can be
  * damaged and it still scans). Fails when the text is too long for any QR code size.
+ * Throws RangeError for empty text (the page only ever passes a share link).
  */
 export function makeQrGrid(text: string): Result<QrGrid> {
+  if (text === '') {
+    throw new RangeError('A QR code needs some text')
+  }
   let modules
   try {
     modules = QRCode.create(text, { errorCorrectionLevel: 'M' }).modules
