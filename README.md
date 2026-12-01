@@ -39,12 +39,14 @@ The encryption is real (AES-256-GCM via the browser's Web Crypto), but this is a
 | 2 | `GI` (marks a ghostink message) |
 | 1 | Format version (1) |
 | 1 | Key method (1 = PBKDF2-SHA256) |
-| 4 | Rounds (600,000) |
+| 4 | Rounds (600,000 on this site) |
 | 16 | Salt |
 | 12 | Nonce |
 | rest | Encrypted message + 16-byte check tag |
 
-The first 36 bytes are also checked by GCM, so changing the version, rounds or salt makes opening fail too. That's why every sealed message starts with `R0kBAQAJJ8`: it's `GI`, version 1, PBKDF2 and 600,000 written in Base64.
+The first 36 bytes are also checked by GCM, so changing the version, rounds or salt makes opening fail too.
+
+The rounds are stored in each message rather than assumed, so a later version can raise them and older messages still open. With the site's 600,000 rounds, every sealed message starts with `R0kBAQAJJ8`: that's `GI`, version 1, PBKDF2 and 600,000 written in Base64.
 
 The format is pinned by a test, and cross-checked with Python's `cryptography` library, which opens ghostink messages and produces the same bytes.
 
