@@ -28,6 +28,7 @@ The encryption is real (AES-256-GCM via the browser's Web Crypto), but this is a
 - A hint for short passwords, Show/Hide for password fields, and Copy buttons
 - Light and dark mode (follows your system), works on phones, keyboard friendly, links to each tab (`#seal`, `#open`)
 - **Share link:** a link that opens ghostink with the sealed message filled in. The message sits after the `#`, which browsers never send to a server, and the password is never in it
+- **QR code:** a QR code of the share link. Scan it with a phone camera to open ghostink with the message filled in, or download it as a PNG
 
 ## How it works
 
@@ -66,11 +67,10 @@ npm run dev
 npm test
 ```
 
-166 tests cover the encryption (round trips, every single-byte change, every truncation, wrong passwords, broken characters), the classic ciphers, share links, and the form checks. CI runs them, plus a type-check and build, on every pull request.
+187 tests cover the encryption (round trips, every single-byte change, every truncation, wrong passwords, broken characters), the classic ciphers, QR codes, share links, and the form checks. CI runs them, plus a type-check and build, on every pull request.
 
 ## Roadmap
 
-- Make and read QR codes of sealed messages
 - Hide a sealed message inside a PNG photo
 - A QR code that scans as an ordinary link but carries a sealed message in its pixels
 - Hide a message in invisible characters inside normal text
