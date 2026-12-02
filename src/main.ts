@@ -442,7 +442,6 @@ let openRevision = 0
 
 openForm.addEventListener('input', () => {
   openRevision++
-  openPhotoStatus.textContent = ''
   openResult.hidden = true
   openOutput.textContent = ''
   openError.textContent = ''
@@ -481,10 +480,20 @@ openForm.addEventListener('submit', async (event) => {
 const MAX_PHOTO_FILE_BYTES = 200_000_000
 const openPhotoPick = byId('open-photo-pick', HTMLButtonElement)
 const openPhotoInput = byId('open-photo-input', HTMLInputElement)
+// A photo result replaces the sealed message box, so only things that change that box
+// (typing in it, a share link, another photo) make a photo still being read out of date.
+// Typing the password doesn't.
+let openPhotoRequest = 0
+
+openSealed.addEventListener('input', () => {
+  openPhotoRequest++
+  openPhotoStatus.textContent = ''
+})
 
 async function openFromPhoto(file: File): Promise<void> {
-  openRevision++ // like a share link: replaces whatever the Open form was doing
-  const revision = openRevision
+  openRevision++ // an open still running belongs to the old sealed message
+  openPhotoRequest++
+  const request = openPhotoRequest
   openResult.hidden = true
   openOutput.textContent = ''
   openError.textContent = ''
@@ -498,8 +507,8 @@ async function openFromPhoto(file: File): Promise<void> {
     }
     // Read the file's exact bytes (never through canvas, which can add noise)
     const decoded = await decodePng(new Uint8Array(await file.arrayBuffer()))
-    if (revision !== openRevision) {
-      return
+    if (request !== openPhotoRequest) {
+      return // the sealed message box changed while the photo was being read
     }
     const found = decoded.ok ? revealSealed(decoded.value) : decoded
     if (!found.ok) {
@@ -515,7 +524,7 @@ async function openFromPhoto(file: File): Promise<void> {
     openPhotoStatus.textContent = 'Found a sealed message in the photo. Enter the password to open it.'
     openPassword.focus()
   } catch {
-    if (revision === openRevision) {
+    if (request === openPhotoRequest) {
       openPhotoStatus.textContent = ''
       openError.textContent = "ghostink couldn't read this file."
     }
@@ -546,6 +555,7 @@ function loadSharedLink(): void {
   }
   history.replaceState(null, '', '#open')
   openRevision++ // an open still running belongs to whatever was there before
+  openPhotoRequest++ // so does a photo still being read
   openResult.hidden = true
   openOutput.textContent = ''
   openPhotoStatus.textContent = ''

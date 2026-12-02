@@ -12,6 +12,7 @@
  */
 
 import type { Result } from './classic'
+import { MAX_PHOTO_SIDE, fileSize } from './photo'
 import type { RgbImage } from './png'
 import { base64UrlToBytes, bytesToBase64Url } from './seal'
 
@@ -29,8 +30,21 @@ export function capacityBytes(width: number, height: number): number {
   return Math.max(0, Math.floor((width * height * 3) / 8) - LENGTH_BYTES)
 }
 
-/** A friendly "too small" message, with the smallest square photo that would fit. */
+/** The most any photo can hold once ghostink has scaled it to MAX_PHOTO_SIDE. */
+export const MAX_PHOTO_CAPACITY = capacityBytes(MAX_PHOTO_SIDE, MAX_PHOTO_SIDE)
+
+export const TOO_LONG_FOR_PHOTO =
+  `This message is too long to hide in a photo: the most a photo can hold is about ${fileSize(MAX_PHOTO_CAPACITY)}. ` +
+  'Use a shorter message, or send the text instead.'
+
+/**
+ * A friendly "too small" message, with the smallest square photo that would fit, or,
+ * when no photo could (every photo is scaled to MAX_PHOTO_SIDE first), a "too long" one.
+ */
 export function tooSmallMessage(neededBytes: number): string {
+  if (neededBytes > MAX_PHOTO_CAPACITY) {
+    return TOO_LONG_FOR_PHOTO
+  }
   const side = Math.ceil(Math.sqrt(((neededBytes + LENGTH_BYTES) * 8) / 3))
   return `This photo is too small for this message. Use a photo of at least ${side} × ${side} pixels, or a shorter message.`
 }

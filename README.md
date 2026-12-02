@@ -31,7 +31,7 @@ Hiding a message in a photo hides it from people, not from analysis tools: stati
 - Light and dark mode (follows your system), works on phones, keyboard friendly, links to each tab (`#seal`, `#open`)
 - **Share link:** a link that opens ghostink with the sealed message filled in. The message sits after the `#`, which browsers never send to a server, and the password is never in it
 - **QR code:** a QR code of the share link. Scan it with a phone camera to open ghostink with the message filled in, or download it as a PNG
-- **Hide in a photo:** hide the sealed message in any photo. ghostink saves a PNG that looks the same (each colour changes by at most 1 out of 255), and **Open from a photo** finds it again. Send the PNG as a file: chat apps that compress photos erase the hidden message
+- **Hide in a photo:** hide the sealed message in any photo. ghostink saves a PNG copy in which each colour changes by at most 1 out of 255, which nobody can see. Photos over 2,048 pixels on the long side are scaled down first, and transparent areas become white. **Open from a photo** finds the message again. Send the PNG as a file: chat apps that compress photos erase the hidden message
 
 ## How it works
 
@@ -74,7 +74,7 @@ npm run dev
 npm test
 ```
 
-262 tests cover the encryption (round trips, every single-byte change, every truncation, wrong passwords, broken characters), the classic ciphers, hiding in photos, PNG files, QR codes, share links, and the form checks. CI runs them, plus a type-check and build, on every pull request.
+266 tests cover the encryption (round trips, every single-byte change, every truncation, wrong passwords, broken characters), the classic ciphers, hiding in photos, PNG files, QR codes, share links, and the form checks. CI runs them, plus a type-check and build, on every pull request.
 
 ## Roadmap
 

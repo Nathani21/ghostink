@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { decodePng, encodePng } from './png'
 import type { RgbImage } from './png'
 import { seal, unseal } from './seal'
+import { MAX_PHOTO_SIDE } from './photo'
 import {
+  MAX_PHOTO_CAPACITY,
   MIN_SEALED_BYTES,
   NO_HIDDEN_MESSAGE,
+  TOO_LONG_FOR_PHOTO,
   capacityBytes,
   hideBytes,
   hideSealed,
@@ -112,11 +115,31 @@ describe('hideSealed and revealSealed', () => {
     expect(hideSealed(photo(10, 10), sealed)).toEqual({ ok: false, error: tooSmallMessage(252) })
   })
 
-  it('suggests a size that really fits', () => {
-    for (const bytes of [MIN_SEALED_BYTES, 252, 1000, 123_456]) {
+  it('suggests a size that really fits, and that ghostink would not scale down', () => {
+    for (const bytes of [MIN_SEALED_BYTES, 252, 1000, 123_456, MAX_PHOTO_CAPACITY]) {
       const side = Number(/at least (\d+) ×/.exec(tooSmallMessage(bytes))?.[1])
       expect(capacityBytes(side, side) >= bytes && capacityBytes(side - 1, side - 1) < bytes).toBe(true)
+      expect(side <= MAX_PHOTO_SIDE).toBe(true)
     }
+  })
+
+  it('holds 1,572,860 bytes at most (2048 x 2048)', () => {
+    expect(MAX_PHOTO_CAPACITY).toBe(1_572_860)
+  })
+
+  it.each([MAX_PHOTO_CAPACITY + 1, 2_000_052])('says %i bytes is too long for any photo (no size advice)', (bytes) => {
+    expect(tooSmallMessage(bytes)).toBe(TOO_LONG_FOR_PHOTO)
+  })
+
+  it('round-trips an empty message: the smallest sealed message (52 bytes)', async () => {
+    const sealed = await sealedText('')
+    const hidden = hideSealed(photo(16, 16), sealed)
+    if (!hidden.ok) throw new Error(hidden.error)
+    const found = revealSealed(hidden.value)
+    expect(found).toEqual({ ok: true, value: sealed })
+    if (!found.ok) return
+    expect(atob(found.value.replace(/-/g, '+').replace(/_/g, '/')).length).toBe(MIN_SEALED_BYTES)
+    expect(await unseal(found.value, 'correct horse battery')).toEqual({ ok: true, value: '' })
   })
 
   it('finds nothing in an ordinary photo', () => {
