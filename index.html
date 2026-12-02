@@ -47,6 +47,8 @@
               <button type="button" class="copy" id="seal-copy">Copy</button>
               <button type="button" class="copy" id="seal-copy-link">Copy link</button>
               <button type="button" class="copy" id="seal-qr-toggle" aria-expanded="false" aria-controls="seal-qr-panel">QR code</button>
+              <button type="button" class="copy" id="seal-photo-pick">Hide in a photo</button>
+              <input type="file" id="seal-photo-input" accept="image/*" hidden />
             </div>
           </div>
           <textarea id="seal-output" class="ink code" rows="4" readonly spellcheck="false" aria-labelledby="seal-result-title"></textarea>
@@ -59,6 +61,14 @@
             <button type="button" class="copy" id="seal-qr-download">Download PNG</button>
           </div>
           <p id="seal-qr-error" class="error" role="alert" hidden></p>
+
+          <div id="seal-photo-panel" class="photo-panel" hidden>
+            <img id="seal-photo-preview" class="photo-preview" alt="The photo with the sealed message hidden in it" />
+            <p id="seal-photo-note" class="note"></p>
+            <p class="note">Send it as a file or document, not as a photo: chat apps compress photos, which erases the hidden message.</p>
+            <button type="button" class="copy" id="seal-photo-download">Download photo</button>
+          </div>
+          <p id="seal-photo-error" class="error" role="alert" hidden></p>
         </section>
       </section>
 
@@ -66,6 +76,11 @@
         <form id="open-form" class="sheet" novalidate>
           <label for="open-sealed">Sealed message</label>
           <textarea id="open-sealed" class="code" rows="4" spellcheck="false"></textarea>
+          <div class="field-action">
+            <button type="button" class="copy" id="open-photo-pick">Open from a photo</button>
+            <input type="file" id="open-photo-input" accept="image/png,.png" hidden />
+          </div>
+          <p id="open-photo-status" class="status" role="status"></p>
 
           <div class="password-row">
             <label for="open-password">Password</label>

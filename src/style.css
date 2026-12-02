@@ -255,6 +255,21 @@ button {
   height: auto;
 }
 
+.photo-panel {
+  margin-top: 1.25rem;
+}
+
+.photo-preview {
+  display: block;
+  max-width: min(100%, 17rem);
+  max-height: 17rem;
+  border-radius: var(--radius);
+}
+
+.field-action {
+  margin-top: 0.4rem;
+}
+
 .note,
 .status {
   margin: 0.6rem 0 0;
