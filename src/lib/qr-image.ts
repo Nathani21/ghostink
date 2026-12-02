@@ -44,6 +44,31 @@ export function svgPath(grid: QrGrid): string {
   return parts.join('')
 }
 
+/** Colours for RGB drawings: the site's darkest ink on white (scanners want dark on light). */
+export const QR_DARK = [0x17, 0x13, 0x2b] as const
+export const QR_LIGHT = [0xff, 0xff, 0xff] as const
+
+/**
+ * The QR code as RGB pixels (3 bytes each), `scale` pixels per module, quiet zone
+ * included. Used for the ghost QR, which hides a message in these pixels.
+ */
+export function qrRgb(grid: QrGrid, scale: number): { width: number; height: number; rgb: Uint8Array<ArrayBuffer> } {
+  if (!Number.isSafeInteger(scale) || scale < 1 || scale > 64) {
+    throw new RangeError('Scale must be a whole number from 1 to 64')
+  }
+  const side = drawingSize(grid) * scale
+  const rgb = new Uint8Array(side * side * 3)
+  for (let y = 0; y < side; y++) {
+    const row = Math.floor(y / scale) - QUIET_ZONE
+    for (let x = 0; x < side; x++) {
+      const col = Math.floor(x / scale) - QUIET_ZONE
+      const inside = row >= 0 && row < grid.size && col >= 0 && col < grid.size
+      rgb.set(inside && grid.dark(row, col) ? QR_DARK : QR_LIGHT, (y * side + x) * 3)
+    }
+  }
+  return { width: side, height: side, rgb }
+}
+
 // ---------- PNG ----------
 
 const CRC_TABLE = (() => {

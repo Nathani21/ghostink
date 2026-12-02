@@ -266,6 +266,14 @@ button {
   border-radius: var(--radius);
 }
 
+.ghost-panel {
+  margin-top: 1.5rem;
+}
+
+.ghost-result {
+  margin-top: 1.25rem;
+}
+
 .field-action {
   margin-top: 0.4rem;
 }
