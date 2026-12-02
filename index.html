@@ -48,6 +48,7 @@
               <button type="button" class="copy" id="seal-copy-link">Copy link</button>
               <button type="button" class="copy" id="seal-qr-toggle" aria-expanded="false" aria-controls="seal-qr-panel">QR code</button>
               <button type="button" class="copy" id="seal-photo-pick">Hide in a photo</button>
+              <button type="button" class="copy" id="seal-ghost-toggle" aria-expanded="false" aria-controls="seal-ghost-panel">Ghost QR</button>
               <input type="file" id="seal-photo-input" accept="image/*" hidden />
             </div>
           </div>
@@ -69,6 +70,19 @@
             <button type="button" class="copy" id="seal-photo-download">Download photo</button>
           </div>
           <p id="seal-photo-error" class="error" role="alert" hidden></p>
+
+          <div id="seal-ghost-panel" class="sheet ghost-panel" hidden>
+            <label for="ghost-link">Link the code opens</label>
+            <input id="ghost-link" type="url" inputmode="url" placeholder="https://example.com" autocomplete="off" spellcheck="false" aria-describedby="ghost-explain" />
+            <p id="ghost-explain" class="note">Anyone who scans it just goes to this link. The sealed message hides in the image's pixels, and Open from a photo finds it.</p>
+            <p id="ghost-error" class="error" role="alert"></p>
+            <button type="button" class="primary" id="ghost-make">Make ghost QR</button>
+            <div id="ghost-result" class="ghost-result" hidden>
+              <img id="ghost-preview" class="photo-preview" alt="Ghost QR code" />
+              <p id="ghost-note" class="note"></p>
+              <button type="button" class="copy" id="ghost-download">Download ghost QR</button>
+            </div>
+          </div>
         </section>
       </section>
 

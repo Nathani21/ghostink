@@ -9,6 +9,7 @@ import { NOT_PNG, decodePng, encodePng } from './lib/png'
 import type { RgbImage } from './lib/png'
 import { fileSize, fitWithin, rgbaToRgb } from './lib/photo'
 import { hideSealed, revealSealed } from './lib/stego'
+import { checkGhostLink, makeGhostImage } from './lib/ghost'
 
 /** Find an element by id, or fail loudly if the page and the code disagree. */
 function byId<T extends HTMLElement>(id: string, type: new () => T): T {
@@ -159,6 +160,7 @@ sealForm.addEventListener('input', () => {
   sealRevision++
   hideQr()
   hidePhoto()
+  hideGhost()
   sealResult.hidden = true
   sealError.textContent = ''
 })
@@ -188,6 +190,7 @@ sealForm.addEventListener('submit', async (event) => {
     }
     hideQr()
     hidePhoto()
+    hideGhost()
     sealOutput.value = sealed.value
     sealResult.hidden = false
     reveal(sealOutput)
@@ -414,10 +417,114 @@ byId('seal-photo-download', HTMLButtonElement).addEventListener('click', () => {
   }
   const link = document.createElement('a')
   link.href = photoUrl
-  link.download = 'ghostink-photo.png'
+  link.download = 'photo.png' // a plain name: a hidden message shouldn't be announced by its file name
   document.body.append(link)
   link.click()
   link.remove()
+})
+
+// ---------- Ghost QR: a QR code of an ordinary link, with the sealed message in its pixels ----------
+
+const ghostToggle = byId('seal-ghost-toggle', HTMLButtonElement)
+const ghostPanel = byId('seal-ghost-panel', HTMLDivElement)
+const ghostLink = byId('ghost-link', HTMLInputElement)
+const ghostMake = byId('ghost-make', HTMLButtonElement)
+const ghostError = byId('ghost-error', HTMLParagraphElement)
+const ghostResult = byId('ghost-result', HTMLDivElement)
+const ghostPreview = byId('ghost-preview', HTMLImageElement)
+const ghostNote = byId('ghost-note', HTMLParagraphElement)
+let ghostUrl: string | null = null
+// Bumped when the sealed message or the link changes; a ghost QR still being made for older input is dropped
+let ghostRequest = 0
+
+/** Forget the last ghost QR (keeps the typed link). */
+function clearGhostResult(): void {
+  ghostRequest++
+  ghostResult.hidden = true
+  ghostError.textContent = ''
+  ghostPreview.removeAttribute('src')
+  if (ghostUrl !== null) {
+    URL.revokeObjectURL(ghostUrl)
+    ghostUrl = null
+  }
+}
+
+/** Close the ghost QR panel (called whenever the sealed message changes). */
+function hideGhost(): void {
+  clearGhostResult()
+  ghostPanel.hidden = true
+  ghostToggle.setAttribute('aria-expanded', 'false')
+}
+
+async function makeGhost(): Promise<void> {
+  clearGhostResult()
+  const request = ghostRequest
+  const link = checkGhostLink(ghostLink.value)
+  if (!link.ok) {
+    ghostError.textContent = link.error
+    return
+  }
+  ghostMake.disabled = true
+  ghostMake.textContent = 'Making…'
+  try {
+    const { makeQrGrid } = await import('./lib/qr')
+    if (request !== ghostRequest) {
+      return // the sealed message or the link changed while the QR code library loaded
+    }
+    const grid = makeQrGrid(link.value)
+    const image = grid.ok ? makeGhostImage(grid.value, sealOutput.value) : grid
+    if (!image.ok) {
+      ghostError.textContent = image.error
+      return
+    }
+    const png = await encodePng(image.value)
+    if (request !== ghostRequest) {
+      return // the sealed message or the link changed meanwhile
+    }
+    ghostUrl = URL.createObjectURL(new Blob([png], { type: 'image/png' }))
+    ghostPreview.src = ghostUrl
+    ghostNote.textContent =
+      `Opens ${link.value} when scanned. ${image.value.width} × ${image.value.height} PNG (${fileSize(png.length)}). ` +
+      'Send it as a file to keep the hidden message.'
+    ghostResult.hidden = false
+  } catch {
+    if (request === ghostRequest) {
+      ghostError.textContent = "Couldn't make the ghost QR. Check your connection, then reload the page."
+    }
+  } finally {
+    ghostMake.disabled = false
+    ghostMake.textContent = 'Make ghost QR'
+  }
+}
+
+ghostToggle.addEventListener('click', () => {
+  if (ghostPanel.hidden) {
+    ghostPanel.hidden = false
+    ghostToggle.setAttribute('aria-expanded', 'true')
+    ghostLink.focus()
+  } else {
+    hideGhost()
+  }
+})
+ghostLink.addEventListener('input', clearGhostResult)
+ghostLink.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') {
+    event.preventDefault()
+    void makeGhost()
+  }
+})
+ghostMake.addEventListener('click', () => void makeGhost())
+
+byId('ghost-download', HTMLButtonElement).addEventListener('click', () => {
+  if (ghostUrl === null) {
+    return
+  }
+  const anchor = document.createElement('a')
+  anchor.href = ghostUrl
+  anchor.download = 'qr-code.png' // a plain name, like any other QR code
+  document.body.append(anchor)
+  anchor.click()
+  anchor.remove()
 })
 
 // ---------- Open ----------

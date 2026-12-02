@@ -32,6 +32,7 @@ Hiding a message in a photo hides it from people, not from analysis tools: stati
 - **Share link:** a link that opens ghostink with the sealed message filled in. The message sits after the `#`, which browsers never send to a server, and the password is never in it
 - **QR code:** a QR code of the share link. Scan it with a phone camera to open ghostink with the message filled in, or download it as a PNG
 - **Hide in a photo:** hide the sealed message in any photo. ghostink saves a PNG copy in which each colour changes by at most 1 out of 255, which nobody can see. Photos over 2,048 pixels on the long side are scaled down first, and transparent areas become white. **Open from a photo** finds the message again. Send the PNG as a file: chat apps that compress photos erase the hidden message
+- **Ghost QR:** a QR code that opens an ordinary link of your choice when scanned, with the sealed message hidden in its pixels. Open from a photo finds it. Downloads have plain names (`photo.png`, `qr-code.png`)
 
 ## How it works
 
@@ -59,6 +60,10 @@ The format is pinned by a test, and cross-checked with Python's `cryptography` l
 
 The sealed message's bytes, with their length first, go into the lowest bit of each red, green and blue value, starting at the top-left pixel. ghostink writes the PNG itself and reads it back byte by byte, never through a canvas, because some browsers add tiny random changes to canvas pixels, which would erase the message.
 
+### Ghost QR
+
+ghostink draws the QR code for your link itself, 8 pixels per square (more if the message needs room), then hides the sealed message in those pixels the same way as in a photo. Each colour moves by at most 1, so phone cameras read the code exactly as before.
+
 ## Run it locally
 
 Requires Node 26.
@@ -74,11 +79,10 @@ npm run dev
 npm test
 ```
 
-266 tests cover the encryption (round trips, every single-byte change, every truncation, wrong passwords, broken characters), the classic ciphers, hiding in photos, PNG files, QR codes, share links, and the form checks. CI runs them, plus a type-check and build, on every pull request.
+287 tests cover the encryption (round trips, every single-byte change, every truncation, wrong passwords, broken characters), the classic ciphers, hiding in photos and ghost QR codes,, PNG files, QR codes, share links, and the form checks. CI runs them, plus a type-check and build, on every pull request.
 
 ## Roadmap
 
-- A QR code that scans as an ordinary link but carries a sealed message in its pixels
 - Hide a message in invisible characters inside normal text
 - A Cipher Lab: the classic Caesar, Reverse and Base64 encodings, and how to crack them
 
