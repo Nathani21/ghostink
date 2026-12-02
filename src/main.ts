@@ -5,6 +5,10 @@ import type { Result } from './lib/classic'
 import { SHARE_PREFIX, makeShareLink, readSharedPackage } from './lib/share'
 import { drawingSize, pngBytes, svgPath } from './lib/qr-image'
 import type { QrGrid } from './lib/qr-image'
+import { NOT_PNG, decodePng, encodePng } from './lib/png'
+import type { RgbImage } from './lib/png'
+import { fileSize, fitWithin, rgbaToRgb } from './lib/photo'
+import { hideSealed, revealSealed } from './lib/stego'
 
 /** Find an element by id, or fail loudly if the page and the code disagree. */
 function byId<T extends HTMLElement>(id: string, type: new () => T): T {
@@ -154,6 +158,7 @@ let sealRevision = 0
 sealForm.addEventListener('input', () => {
   sealRevision++
   hideQr()
+  hidePhoto()
   sealResult.hidden = true
   sealError.textContent = ''
 })
@@ -182,6 +187,7 @@ sealForm.addEventListener('submit', async (event) => {
       return
     }
     hideQr()
+    hidePhoto()
     sealOutput.value = sealed.value
     sealResult.hidden = false
     reveal(sealOutput)
@@ -293,6 +299,127 @@ byId('seal-qr-download', HTMLButtonElement).addEventListener('click', () => {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 })
 
+// ---------- Hide the sealed message in a photo ----------
+
+const photoPick = byId('seal-photo-pick', HTMLButtonElement)
+const photoInput = byId('seal-photo-input', HTMLInputElement)
+const photoPanel = byId('seal-photo-panel', HTMLDivElement)
+const photoPreview = byId('seal-photo-preview', HTMLImageElement)
+const photoNote = byId('seal-photo-note', HTMLParagraphElement)
+const photoError = byId('seal-photo-error', HTMLParagraphElement)
+let photoUrl: string | null = null
+// Bumped whenever the sealed message changes or a new photo is picked; older work is dropped
+let photoRequest = 0
+
+/** Close the photo panel and let go of the last photo (called whenever the sealed message changes). */
+function hidePhoto(): void {
+  photoRequest++
+  photoPanel.hidden = true
+  photoError.hidden = true
+  photoError.textContent = ''
+  photoPreview.removeAttribute('src')
+  if (photoUrl !== null) {
+    URL.revokeObjectURL(photoUrl)
+    photoUrl = null
+  }
+}
+
+function showPhotoError(message: string): void {
+  photoError.textContent = message
+  photoError.hidden = false
+}
+
+/**
+ * Read a picked image as pixels, scaled to fit MAX_PHOTO_SIDE. Canvas is fine here:
+ * this is the cover photo, and noise some browsers add to canvas reads is harmless.
+ * Transparent areas become white.
+ */
+async function readCover(file: File): Promise<{ image: RgbImage; original: { width: number; height: number } } | null> {
+  let bitmap: ImageBitmap
+  try {
+    bitmap = await createImageBitmap(file)
+  } catch {
+    return null
+  }
+  const original = { width: bitmap.width, height: bitmap.height }
+  const { width, height } = fitWithin(bitmap.width, bitmap.height)
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const context = canvas.getContext('2d', { willReadFrequently: true })
+  if (context === null) {
+    bitmap.close()
+    return null
+  }
+  context.fillStyle = '#ffffff'
+  context.fillRect(0, 0, width, height)
+  context.drawImage(bitmap, 0, 0, width, height)
+  bitmap.close()
+  return { image: rgbaToRgb(width, height, context.getImageData(0, 0, width, height).data), original }
+}
+
+async function makePhoto(file: File): Promise<void> {
+  hidePhoto()
+  const request = photoRequest
+  photoPick.disabled = true
+  photoPick.textContent = 'Hiding…'
+  try {
+    const cover = await readCover(file)
+    if (request !== photoRequest) {
+      return
+    }
+    if (cover === null) {
+      showPhotoError("ghostink can't open this image. Try a JPEG or PNG photo.")
+      return
+    }
+    const hidden = hideSealed(cover.image, sealOutput.value)
+    if (!hidden.ok) {
+      showPhotoError(hidden.error)
+      return
+    }
+    const png = await encodePng(hidden.value)
+    if (request !== photoRequest) {
+      return // the sealed message changed while the photo was being made
+    }
+    photoUrl = URL.createObjectURL(new Blob([png], { type: 'image/png' }))
+    photoPreview.src = photoUrl
+    const { width, height } = hidden.value
+    const scaled = width !== cover.original.width || height !== cover.original.height
+    photoNote.textContent =
+      `Hidden in a ${width} × ${height} PNG (${fileSize(png.length)}).` +
+      (scaled ? ` Scaled down from ${cover.original.width} × ${cover.original.height} to keep the file a sensible size.` : '')
+    photoPanel.hidden = false
+  } catch {
+    if (request === photoRequest) {
+      showPhotoError('Something went wrong while hiding the message. Try another photo.')
+    }
+  } finally {
+    photoPick.disabled = false
+    photoPick.textContent = 'Hide in a photo'
+    photoInput.value = ''
+  }
+}
+
+photoPick.addEventListener('click', () => photoInput.click())
+photoInput.addEventListener('change', () => {
+  const file = photoInput.files?.[0]
+  if (file !== undefined) {
+    void makePhoto(file)
+  }
+})
+
+byId('seal-photo-download', HTMLButtonElement).addEventListener('click', () => {
+  if (photoUrl === null) {
+    return
+  }
+  const link = document.createElement('a')
+  link.href = photoUrl
+  link.download = 'ghostink-photo.png'
+  document.body.append(link)
+  link.click()
+  link.remove()
+})
+
 // ---------- Open ----------
 
 const openForm = byId('open-form', HTMLFormElement)
@@ -302,6 +429,7 @@ const openError = byId('open-error', HTMLParagraphElement)
 const openSubmit = byId('open-submit', HTMLButtonElement)
 const openResult = byId('open-result', HTMLElement)
 const openOutput = byId('open-output', HTMLDivElement)
+const openPhotoStatus = byId('open-photo-status', HTMLParagraphElement)
 
 wireShowButton(byId('open-show', HTMLButtonElement), [openPassword])
 wireCopyButton(byId('open-copy', HTMLButtonElement), byId('open-copy-status', HTMLParagraphElement), () => ({
@@ -346,6 +474,74 @@ openForm.addEventListener('submit', async (event) => {
   }
 })
 
+// ---------- Open from a photo: find a sealed message hidden in a PNG ----------
+
+/** Larger files can't be PNGs ghostink would open (40 megapixels at most). */
+const MAX_PHOTO_FILE_BYTES = 200_000_000
+const openPhotoPick = byId('open-photo-pick', HTMLButtonElement)
+const openPhotoInput = byId('open-photo-input', HTMLInputElement)
+// A photo result replaces the sealed message box, so only things that change that box
+// (typing in it, a share link, another photo) make a photo still being read out of date.
+// Typing the password doesn't.
+let openPhotoRequest = 0
+
+openSealed.addEventListener('input', () => {
+  openPhotoRequest++
+  openPhotoStatus.textContent = ''
+})
+
+async function openFromPhoto(file: File): Promise<void> {
+  openRevision++ // an open still running belongs to the old sealed message
+  openPhotoRequest++
+  const request = openPhotoRequest
+  openResult.hidden = true
+  openOutput.textContent = ''
+  openError.textContent = ''
+  openPhotoStatus.textContent = 'Looking for a hidden message…'
+  openPhotoPick.disabled = true
+  try {
+    if (file.size > MAX_PHOTO_FILE_BYTES) {
+      openPhotoStatus.textContent = ''
+      openError.textContent = 'This file is too large to be a ghostink photo.'
+      return
+    }
+    // Read the file's exact bytes (never through canvas, which can add noise)
+    const decoded = await decodePng(new Uint8Array(await file.arrayBuffer()))
+    if (request !== openPhotoRequest) {
+      return // the sealed message box changed while the photo was being read
+    }
+    const found = decoded.ok ? revealSealed(decoded.value) : decoded
+    if (!found.ok) {
+      openPhotoStatus.textContent = ''
+      // The usual way a ghostink photo stops being a PNG: a chat app converted it
+      openError.textContent =
+        found.error === NOT_PNG
+          ? "This isn't a PNG file. ghostink photos are PNGs; if it came through a chat app, it was probably converted on the way: ask for it to be sent as a file."
+          : found.error
+      return
+    }
+    openSealed.value = found.value
+    openPhotoStatus.textContent = 'Found a sealed message in the photo. Enter the password to open it.'
+    openPassword.focus()
+  } catch {
+    if (request === openPhotoRequest) {
+      openPhotoStatus.textContent = ''
+      openError.textContent = "ghostink couldn't read this file."
+    }
+  } finally {
+    openPhotoPick.disabled = false
+    openPhotoInput.value = ''
+  }
+}
+
+openPhotoPick.addEventListener('click', () => openPhotoInput.click())
+openPhotoInput.addEventListener('change', () => {
+  const file = openPhotoInput.files?.[0]
+  if (file !== undefined) {
+    void openFromPhoto(file)
+  }
+})
+
 // ---------- Share links: #open=<sealed> fills in the Open tab ----------
 
 /**
@@ -359,8 +555,10 @@ function loadSharedLink(): void {
   }
   history.replaceState(null, '', '#open')
   openRevision++ // an open still running belongs to whatever was there before
+  openPhotoRequest++ // so does a photo still being read
   openResult.hidden = true
   openOutput.textContent = ''
+  openPhotoStatus.textContent = ''
   if (!shared.ok) {
     openSealed.value = ''
     openError.textContent = shared.error
