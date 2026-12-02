@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { QUIET_ZONE, adler32, crc32, drawingSize, pngBytes, svgPath } from './qr-image'
+import { MAX_QR_SCALE, QR_DARK, QR_LIGHT, QUIET_ZONE, adler32, crc32, drawingSize, pngBytes, qrRgb, svgPath } from './qr-image'
 import type { QrGrid } from './qr-image'
 
 /** A grid from rows of "#" (dark) and "." (light). */
@@ -132,7 +132,30 @@ describe('pngBytes', () => {
     expect(pixels[16][20]).toBe(0) // second module (dark)
   })
 
-  it.each([0, -1, 1.5, 65])('refuses scale %s', (scale) => {
+  it.each([0, -1, 1.5, MAX_QR_SCALE + 1])('refuses scale %s', (scale) => {
     expect(() => pngBytes(grid(['#']), scale)).toThrow('Scale')
+  })
+})
+
+describe('qrRgb', () => {
+  it('draws modules as scale x scale blocks of dark ink on white, with the quiet zone', () => {
+    const twoByTwo: QrGrid = { size: 2, dark: (row, col) => row === col }
+    const scale = 3
+    const image = qrRgb(twoByTwo, scale)
+    expect(image.width).toBe(drawingSize(twoByTwo) * scale)
+    expect(image.height).toBe(image.width)
+    const at = (x: number, y: number) => Array.from(image.rgb.slice((y * image.width + x) * 3, (y * image.width + x) * 3 + 3))
+    expect(at(0, 0)).toEqual([...QR_LIGHT]) // quiet zone
+    expect(at(QUIET_ZONE * scale, QUIET_ZONE * scale)).toEqual([...QR_DARK]) // module (0, 0)
+    expect(at((QUIET_ZONE + 1) * scale + 2, QUIET_ZONE * scale)).toEqual([...QR_LIGHT]) // module (0, 1)
+    expect(at((QUIET_ZONE + 1) * scale + 2, (QUIET_ZONE + 1) * scale + 2)).toEqual([...QR_DARK]) // module (1, 1)
+  })
+
+  it('draws at the largest scale', () => {
+    expect(qrRgb(grid(['#']), MAX_QR_SCALE).width).toBe(drawingSize(grid(['#'])) * MAX_QR_SCALE)
+  })
+
+  it.each([0, -1, 2.5, MAX_QR_SCALE + 1])('refuses scale %s', (scale) => {
+    expect(() => qrRgb(grid(['#']), scale)).toThrow('Scale')
   })
 })

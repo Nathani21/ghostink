@@ -468,6 +468,9 @@ async function makeGhost(): Promise<void> {
   ghostMake.textContent = 'Making…'
   try {
     const { makeQrGrid } = await import('./lib/qr')
+    if (request !== ghostRequest) {
+      return // the sealed message or the link changed while the QR code library loaded
+    }
     const grid = makeQrGrid(link.value)
     const image = grid.ok ? makeGhostImage(grid.value, sealOutput.value) : grid
     if (!image.ok) {

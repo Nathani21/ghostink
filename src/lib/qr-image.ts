@@ -14,6 +14,9 @@ export type QrGrid = {
 /** Light border around the code, in modules. The QR standard asks for 4. */
 export const QUIET_ZONE = 4
 
+/** The most pixels per module qrRgb and pngBytes draw. */
+export const MAX_QR_SCALE = 64
+
 /** Width and height of the drawing in modules, border included. */
 export function drawingSize(grid: QrGrid): number {
   return grid.size + 2 * QUIET_ZONE
@@ -53,8 +56,8 @@ export const QR_LIGHT = [0xff, 0xff, 0xff] as const
  * included. Used for the ghost QR, which hides a message in these pixels.
  */
 export function qrRgb(grid: QrGrid, scale: number): { width: number; height: number; rgb: Uint8Array<ArrayBuffer> } {
-  if (!Number.isSafeInteger(scale) || scale < 1 || scale > 64) {
-    throw new RangeError('Scale must be a whole number from 1 to 64')
+  if (!Number.isSafeInteger(scale) || scale < 1 || scale > MAX_QR_SCALE) {
+    throw new RangeError(`Scale must be a whole number from 1 to ${MAX_QR_SCALE}`)
   }
   const side = drawingSize(grid) * scale
   const rgb = new Uint8Array(side * side * 3)
@@ -142,8 +145,8 @@ function chunk(type: string, data: Uint8Array): Uint8Array {
  * Uses 1 bit per pixel, so a typical code is a few kilobytes.
  */
 export function pngBytes(grid: QrGrid, scale: number): Uint8Array<ArrayBuffer> {
-  if (!Number.isSafeInteger(scale) || scale < 1 || scale > 64) {
-    throw new RangeError('Scale must be a whole number from 1 to 64')
+  if (!Number.isSafeInteger(scale) || scale < 1 || scale > MAX_QR_SCALE) {
+    throw new RangeError(`Scale must be a whole number from 1 to ${MAX_QR_SCALE}`)
   }
   const modules = drawingSize(grid)
   const width = modules * scale

@@ -5,7 +5,7 @@
 
 import type { Result } from './classic'
 import type { RgbImage } from './png'
-import { drawingSize, qrRgb } from './qr-image'
+import { MAX_QR_SCALE, drawingSize, qrRgb } from './qr-image'
 import type { QrGrid } from './qr-image'
 import { SHARE_PREFIX } from './share'
 import { capacityBytes, hideSealed } from './stego'
@@ -43,10 +43,11 @@ export function checkGhostLink(text: string): Result<string> {
 
 /**
  * Pixels per module for a ghost QR: MIN_GHOST_SCALE, or more if the sealed message
- * needs more pixels. Null if even the largest image (MAX_GHOST_SIDE) is too small.
+ * needs more pixels. Null if even the largest image is too small: MAX_GHOST_SIDE
+ * pixels per side, and at most MAX_QR_SCALE pixels per module (what qrRgb draws).
  */
 export function ghostScale(modules: number, sealedBytes: number): number | null {
-  for (let scale = MIN_GHOST_SCALE; modules * scale <= MAX_GHOST_SIDE; scale++) {
+  for (let scale = MIN_GHOST_SCALE; scale <= MAX_QR_SCALE && modules * scale <= MAX_GHOST_SIDE; scale++) {
     const side = modules * scale
     if (capacityBytes(side, side) >= sealedBytes) {
       return scale

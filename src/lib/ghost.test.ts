@@ -13,7 +13,7 @@ import {
 } from './ghost'
 import { decodePng, encodePng } from './png'
 import { makeQrGrid } from './qr'
-import { QR_DARK, QR_LIGHT, drawingSize, qrRgb } from './qr-image'
+import { MAX_QR_SCALE, drawingSize, qrRgb } from './qr-image'
 import type { QrGrid } from './qr-image'
 import { seal, unseal } from './seal'
 import { capacityBytes, revealSealed } from './stego'
@@ -52,24 +52,6 @@ describe('checkGhostLink', () => {
   })
 })
 
-describe('qrRgb', () => {
-  it('draws modules as scale x scale blocks of dark ink on white, with the quiet zone', () => {
-    const grid: QrGrid = { size: 2, dark: (row, col) => row === col }
-    const scale = 3
-    const image = qrRgb(grid, scale)
-    expect(image.width).toBe(drawingSize(grid) * scale)
-    const at = (x: number, y: number) => Array.from(image.rgb.slice((y * image.width + x) * 3, (y * image.width + x) * 3 + 3))
-    expect(at(0, 0)).toEqual([...QR_LIGHT]) // quiet zone
-    expect(at(4 * scale, 4 * scale)).toEqual([...QR_DARK]) // module (0, 0)
-    expect(at(5 * scale + 2, 4 * scale)).toEqual([...QR_LIGHT]) // module (0, 1)
-    expect(at(5 * scale + 2, 5 * scale + 2)).toEqual([...QR_DARK]) // module (1, 1)
-  })
-
-  it.each([0, 65, 2.5])('refuses scale %s', (scale) => {
-    expect(() => qrRgb({ size: 1, dark: () => true }, scale)).toThrow('Scale')
-  })
-})
-
 describe('ghostScale', () => {
   it('uses the minimum scale when the message fits', () => {
     expect(ghostScale(37, 100)).toBe(MIN_GHOST_SCALE)
@@ -87,6 +69,14 @@ describe('ghostScale', () => {
     const largest = Math.floor(MAX_GHOST_SIDE / modules)
     const side = modules * largest
     expect(ghostScale(modules, capacityBytes(side, side))).toBe(largest)
+    expect(ghostScale(modules, capacityBytes(side, side) + 1)).toBe(null)
+  })
+
+  it('never goes past the largest scale qrRgb draws, even when the image could be bigger', () => {
+    const modules = 29 // the smallest QR code (21 modules) plus its quiet zone
+    expect(modules * (MAX_QR_SCALE + 1)).toBeLessThanOrEqual(MAX_GHOST_SIDE)
+    const side = modules * MAX_QR_SCALE
+    expect(ghostScale(modules, capacityBytes(side, side))).toBe(MAX_QR_SCALE)
     expect(ghostScale(modules, capacityBytes(side, side) + 1)).toBe(null)
   })
 })
@@ -121,5 +111,12 @@ describe('makeGhostImage', () => {
   it('says when a message is too long for a ghost QR', async () => {
     const sealed = await sealedText('x'.repeat(1_600_000))
     expect(makeGhostImage(gridOf('https://example.com'), sealed)).toEqual({ ok: false, error: TOO_LONG_FOR_GHOST_QR })
+  })
+
+  it('says too long, without throwing, when the smallest QR code would need more than the largest scale', async () => {
+    const grid = gridOf('a') // 21 modules
+    const side = drawingSize(grid) * MAX_QR_SCALE
+    const sealed = await sealedText('x'.repeat(capacityBytes(side, side))) // a little more once sealed
+    expect(makeGhostImage(grid, sealed)).toEqual({ ok: false, error: TOO_LONG_FOR_GHOST_QR })
   })
 })
