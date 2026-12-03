@@ -10,6 +10,7 @@ import type { RgbImage } from './lib/png'
 import { fileSize, fitWithin, rgbaToRgb } from './lib/photo'
 import { hideSealed, revealSealed } from './lib/stego'
 import { checkGhostLink, makeGhostImage } from './lib/ghost'
+import { hideInText, revealFromText } from './lib/invisible'
 
 /** Find an element by id, or fail loudly if the page and the code disagree. */
 function byId<T extends HTMLElement>(id: string, type: new () => T): T {
@@ -161,6 +162,7 @@ sealForm.addEventListener('input', () => {
   hideQr()
   hidePhoto()
   hideGhost()
+  hideText()
   sealResult.hidden = true
   sealError.textContent = ''
 })
@@ -191,6 +193,7 @@ sealForm.addEventListener('submit', async (event) => {
     hideQr()
     hidePhoto()
     hideGhost()
+    hideText()
     sealOutput.value = sealed.value
     sealResult.hidden = false
     reveal(sealOutput)
@@ -527,6 +530,61 @@ byId('ghost-download', HTMLButtonElement).addEventListener('click', () => {
   anchor.remove()
 })
 
+// ---------- Hide in text: the sealed message as invisible characters in ordinary text ----------
+
+const textToggle = byId('seal-text-toggle', HTMLButtonElement)
+const textPanel = byId('seal-text-panel', HTMLDivElement)
+const textCover = byId('text-cover', HTMLTextAreaElement)
+const textError = byId('text-error', HTMLParagraphElement)
+const textResult = byId('text-result', HTMLDivElement)
+const textOutput = byId('text-output', HTMLTextAreaElement)
+const textNote = byId('text-note', HTMLParagraphElement)
+const textCopyStatus = byId('text-copy-status', HTMLParagraphElement)
+
+/** Forget the last result (keeps the typed text). */
+function clearTextResult(): void {
+  textResult.hidden = true
+  textError.textContent = ''
+  textOutput.value = ''
+  textCopyStatus.textContent = ''
+}
+
+/** Close the panel (called whenever the sealed message changes). */
+function hideText(): void {
+  clearTextResult()
+  textPanel.hidden = true
+  textToggle.setAttribute('aria-expanded', 'false')
+}
+
+function makeText(): void {
+  clearTextResult()
+  const made = hideInText(textCover.value, sealOutput.value)
+  if (!made.ok) {
+    textError.textContent = made.error
+    return
+  }
+  const added = made.value.length - textCover.value.length
+  textOutput.value = made.value
+  textNote.textContent =
+    `Looks exactly like your text, with ${added.toLocaleString('en-US')} invisible characters added. ` +
+    'Some apps remove invisible characters or count them toward a length limit, so open it once after sending to check.'
+  textResult.hidden = false
+  reveal(textOutput)
+}
+
+textToggle.addEventListener('click', () => {
+  if (textPanel.hidden) {
+    textPanel.hidden = false
+    textToggle.setAttribute('aria-expanded', 'true')
+    textCover.focus()
+  } else {
+    hideText()
+  }
+})
+textCover.addEventListener('input', clearTextResult)
+byId('text-make', HTMLButtonElement).addEventListener('click', makeText)
+wireCopyButton(byId('text-copy', HTMLButtonElement), textCopyStatus, () => ({ ok: true, value: textOutput.value }))
+
 // ---------- Open ----------
 
 const openForm = byId('open-form', HTMLFormElement)
@@ -562,10 +620,17 @@ openForm.addEventListener('submit', async (event) => {
     openError.textContent = checked.error
     return
   }
+  // Text with a message hidden in it opens like the sealed message itself
+  const found = revealFromText(checked.value.sealed)
+  if (found !== null && !found.ok) {
+    openError.textContent = found.error
+    return
+  }
+  const sealed = found === null ? checked.value.sealed : found.value
   const revision = openRevision
   setBusy(openSubmit, true, 'Open message', 'Opening…')
   try {
-    const opened = await unseal(checked.value.sealed, checked.value.password)
+    const opened = await unseal(sealed, checked.value.password)
     if (revision !== openRevision) {
       return // the form changed while opening
     }

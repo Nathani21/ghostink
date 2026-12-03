@@ -20,7 +20,7 @@ Everything happens in your browser. Your message and password are never sent any
 
 The encryption is real (AES-256-GCM via the browser's Web Crypto), but this is a learning project that hasn't been audited. Don't trust it with anything that would hurt you if it leaked.
 
-Hiding a message in a photo hides it from people, not from analysis tools: statistics can show that a photo's lowest bits were changed. What's hidden is still encrypted.
+Hiding a message in a photo or in text hides it from people, not from tools: statistics can show that a photo's lowest bits were changed, and apps that show invisible characters reveal hidden text. What's hidden is still encrypted.
 
 ## Features
 
@@ -33,6 +33,7 @@ Hiding a message in a photo hides it from people, not from analysis tools: stati
 - **QR code:** a QR code of the share link. Scan it with a phone camera to open ghostink with the message filled in, or download it as a PNG
 - **Hide in a photo:** hide the sealed message in any photo. ghostink saves a PNG copy in which each colour changes by at most 1 out of 255, which nobody can see. Photos over 2,048 pixels on the long side are scaled down first, and transparent areas become white. **Open from a photo** finds the message again. Send the PNG as a file: chat apps that compress photos erase the hidden message
 - **Ghost QR:** a QR code that opens an ordinary link of your choice when scanned, with the sealed message hidden in its pixels. Open from a photo finds it. Downloads have plain names (`photo.png`, `qr-code.png`)
+- **Hide in text:** hide the sealed message as invisible characters after the first word of any ordinary text. The text looks exactly the same; paste it into **Open** to read the message. Some apps remove invisible characters or count them toward a length limit, so check once after sending
 
 ## How it works
 
@@ -64,6 +65,10 @@ The sealed message's bytes, with their length first, go into the lowest bit of e
 
 ghostink draws the QR code for your link itself, 8 pixels per square (more if the message needs room), then hides the sealed message in those pixels the same way as in a photo. Each colour moves by at most 1, so phone cameras read the code exactly as before.
 
+### Hiding in text
+
+Each bit of the sealed message, with its length first, becomes one of two characters that draw nothing: ZERO WIDTH NON-JOINER (U+200C) for 0 and ZERO WIDTH JOINER (U+200D) for 1. Persian, Indic scripts and emoji need both, so apps have good reason to keep them. They go right after the first word, 8 per byte, so a short message adds several hundred invisible characters (at most 32,768). Open looks for the longest run of them in whatever you paste, so the text can be quoted or forwarded inside a longer message.
+
 ## Run it locally
 
 Requires Node 26.
@@ -79,11 +84,10 @@ npm run dev
 npm test
 ```
 
-287 tests cover the encryption (round trips, every single-byte change, every truncation, wrong passwords, broken characters), the classic ciphers, hiding in photos and ghost QR codes, PNG files, QR codes, share links, and the form checks. CI runs them, plus a type-check and build, on every pull request.
+329 tests cover the encryption (round trips, every single-byte change, every truncation, wrong passwords, broken characters), the classic ciphers, hiding in photos, ghost QR codes and text, PNG files, QR codes, share links, and the form checks. CI runs them, plus a type-check and build, on every pull request.
 
 ## Roadmap
 
-- Hide a message in invisible characters inside normal text
 - A Cipher Lab: the classic Caesar, Reverse and Base64 encodings, and how to crack them
 
 ## Credits
