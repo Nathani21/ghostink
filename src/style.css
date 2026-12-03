@@ -266,11 +266,13 @@ button {
   border-radius: var(--radius);
 }
 
-.ghost-panel {
+.ghost-panel,
+.text-panel {
   margin-top: 1.5rem;
 }
 
-.ghost-result {
+.ghost-result,
+.text-result {
   margin-top: 1.25rem;
 }
 

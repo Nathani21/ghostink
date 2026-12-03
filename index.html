@@ -49,6 +49,7 @@
               <button type="button" class="copy" id="seal-qr-toggle" aria-expanded="false" aria-controls="seal-qr-panel">QR code</button>
               <button type="button" class="copy" id="seal-photo-pick">Hide in a photo</button>
               <button type="button" class="copy" id="seal-ghost-toggle" aria-expanded="false" aria-controls="seal-ghost-panel">Ghost QR</button>
+              <button type="button" class="copy" id="seal-text-toggle" aria-expanded="false" aria-controls="seal-text-panel">Hide in text</button>
               <input type="file" id="seal-photo-input" accept="image/*" hidden />
             </div>
           </div>
@@ -83,13 +84,29 @@
               <button type="button" class="copy" id="ghost-download">Download ghost QR</button>
             </div>
           </div>
+
+          <div id="seal-text-panel" class="sheet text-panel" hidden>
+            <label for="text-cover">Ordinary text</label>
+            <textarea id="text-cover" rows="3" dir="auto" aria-describedby="text-explain"></textarea>
+            <p id="text-explain" class="note">The sealed message hides as invisible characters after the first word. The text looks exactly the same, and Open finds the message in it.</p>
+            <p id="text-error" class="error" role="alert"></p>
+            <button type="button" class="primary" id="text-make">Hide message</button>
+            <div id="text-result" class="text-result" hidden>
+              <label for="text-output">Text with the hidden message</label>
+              <textarea id="text-output" class="ink" rows="3" readonly dir="auto"></textarea>
+              <p id="text-note" class="note"></p>
+              <button type="button" class="copy" id="text-copy">Copy text</button>
+              <p id="text-copy-status" class="status" role="status"></p>
+            </div>
+          </div>
         </section>
       </section>
 
       <section id="panel-open" class="panel" role="tabpanel" aria-labelledby="tab-open" hidden>
         <form id="open-form" class="sheet" novalidate>
           <label for="open-sealed">Sealed message</label>
-          <textarea id="open-sealed" class="code" rows="4" spellcheck="false"></textarea>
+          <textarea id="open-sealed" class="code" rows="4" spellcheck="false" aria-describedby="open-sealed-note"></textarea>
+          <p id="open-sealed-note" class="note">Or paste text with a message hidden in it.</p>
           <div class="field-action">
             <button type="button" class="copy" id="open-photo-pick">Open from a photo</button>
             <input type="file" id="open-photo-input" accept="image/png,.png" hidden />
