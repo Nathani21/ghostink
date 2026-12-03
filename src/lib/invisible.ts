@@ -45,6 +45,8 @@ export const TOO_LONG_FOR_TEXT =
   'This message is too long to hide in text. Hide it in a photo instead, or use a shorter message.'
 export const INCOMPLETE_IN_TEXT =
   'This text has part of a hidden message, but not all of it. Copy the whole text, or ask for it to be sent again.'
+export const COVER_NO_PLACE =
+  "This text ends in an invisible character, so the message can't be added cleanly. Add another word."
 export const NOT_SEALED = 'Only a sealed message can be hidden in text.'
 
 /** Every run of zero-width characters, longest first. */
@@ -79,10 +81,18 @@ export function fromInvisible(run: string): Uint8Array<ArrayBuffer> {
   return bytes
 }
 
-/** Where the run goes: right after the first word, or at the end of a single word. */
-export function insertAt(cover: string): number {
-  const match = /\S(?=\s)/.exec(cover)
-  return match === null ? cover.trimEnd().length : match.index + 1
+/**
+ * Where the run goes: right after the first word that doesn't end in U+200C or U+200D,
+ * or at the end of the text. Null if every place touches one of them: the run would
+ * join that character and stop being readable.
+ */
+export function insertAt(cover: string): number | null {
+  const match = /[^\s\u200C\u200D](?=\s)/.exec(cover)
+  if (match !== null) {
+    return match.index + 1
+  }
+  const end = cover.trimEnd().length
+  return end > 0 && cover[end - 1] !== ZERO && cover[end - 1] !== ONE ? end : null
 }
 
 /** Hide `sealed` (a sealed message) in `cover`, which looks the same afterwards. */
@@ -107,6 +117,9 @@ export function hideInText(cover: string, sealed: string): Result<string> {
   new DataView(framed.buffer).setUint32(0, bytes.value.length)
   framed.set(bytes.value, LENGTH_BYTES)
   const at = insertAt(cover)
+  if (at === null) {
+    return { ok: false, error: COVER_NO_PLACE }
+  }
   return { ok: true, value: cover.slice(0, at) + toInvisible(framed) + cover.slice(at) }
 }
 

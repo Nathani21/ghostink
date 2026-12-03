@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   COVER_HAS_MESSAGE,
+  COVER_NO_PLACE,
   COVER_REQUIRED,
   COVER_TOO_LONG,
   INCOMPLETE_IN_TEXT,
@@ -73,8 +74,14 @@ describe('insertAt', () => {
     ['Hello   ', 5],
     ['👋🏽 hi', 4],
     ['سلام دوست', 4],
+    ['Hi\u200C there', 9],
+    ['Hi\u200D\u200C  there\u200C  you', 17],
   ])('puts the run in %j at %i', (cover, at) => {
     expect(insertAt(cover)).toBe(at)
+  })
+
+  it.each(['Hi\u200C', 'Hi\u200D  ', 'Hi\u200C there\u200D'])('finds no clean place in %j', (cover) => {
+    expect(insertAt(cover)).toBe(null)
   })
 })
 
@@ -117,6 +124,19 @@ describe('hideInText', () => {
     const found = revealFromText(made)
     if (found === null || !found.ok) throw new Error('not found')
     expect(await unseal(found.value, PASSWORD)).toEqual({ ok: true, value: 'salaam' })
+  })
+
+  it('never puts the run next to a zero-width character the text already has', async () => {
+    const sealed = await sealedText('hi')
+    for (const cover of ['Hi\u200C there', 'Hi\u200D there', 'Hi \u200C']) {
+      const made = hidden(cover, sealed)
+      expect(visible(made)).toBe(visible(cover))
+      expect(revealFromText(made)).toEqual({ ok: true, value: sealed })
+    }
+  })
+
+  it('asks for another word when every place touches a zero-width character', async () => {
+    expect(hideInText('Hi\u200C', await sealedText('hi'))).toEqual({ ok: false, error: COVER_NO_PLACE })
   })
 
   it.each(['not sealed', 'R0k', bytesToBase64Url(new Uint8Array(60))])('refuses %j, which is not a sealed message', (sealed) => {
@@ -173,6 +193,12 @@ describe('revealFromText', () => {
     const framed = new Uint8Array(4 + 60)
     new DataView(framed.buffer).setUint32(0, 60)
     expect(revealFromText('Lunch' + toInvisible(framed) + ' at noon?')).toEqual({ ok: false, error: INCOMPLETE_IN_TEXT })
+  })
+
+  it('a wrong password gives the same error as a changed character', async () => {
+    const found = revealFromText(hidden('Lunch at noon?', await sealedText('hi')))
+    if (found === null || !found.ok) throw new Error('not found')
+    expect(await unseal(found.value, 'wrong password')).toEqual({ ok: false, error: 'Wrong password, or the message was changed' })
   })
 
   it('a changed character makes opening fail with the usual error', async () => {
