@@ -1,6 +1,7 @@
 import './style.css'
 import { checkOpenForm, checkSealForm, passwordHint } from './lib/forms'
 import { seal, unseal } from './lib/seal'
+import { isClassicAlgorithm } from './lib/classic'
 import type { Result } from './lib/classic'
 import { SHARE_PREFIX, makeShareLink, readSharedPackage } from './lib/share'
 import { drawingSize, pngBytes, svgPath } from './lib/qr-image'
@@ -11,6 +12,8 @@ import { fileSize, fitWithin, rgbaToRgb } from './lib/photo'
 import { hideSealed, revealSealed } from './lib/stego'
 import { checkGhostLink, makeGhostImage } from './lib/ghost'
 import { hideInText, revealFromText } from './lib/invisible'
+import { MIN_CRACK_LETTERS, crackCaesar, letterCounts, runCipher } from './lib/lab'
+import type { Direction } from './lib/lab'
 
 /** Find an element by id, or fail loudly if the page and the code disagree. */
 function byId<T extends HTMLElement>(id: string, type: new () => T): T {
@@ -23,19 +26,24 @@ function byId<T extends HTMLElement>(id: string, type: new () => T): T {
 
 // ---------- Tabs: Seal and Open, each with its own link (#seal, #open, #open=<sealed>) ----------
 
-type Mode = 'seal' | 'open'
-const MODES: readonly Mode[] = ['seal', 'open']
+type Mode = 'seal' | 'open' | 'lab'
+const MODES: readonly Mode[] = ['seal', 'open', 'lab']
 
 const tabs: Record<Mode, HTMLButtonElement> = {
   seal: byId('tab-seal', HTMLButtonElement),
   open: byId('tab-open', HTMLButtonElement),
+  lab: byId('tab-lab', HTMLButtonElement),
 }
 const panels: Record<Mode, HTMLElement> = {
   seal: byId('panel-seal', HTMLElement),
   open: byId('panel-open', HTMLElement),
+  lab: byId('panel-lab', HTMLElement),
 }
 
 function modeFromHash(): Mode {
+  if (location.hash === '#lab') {
+    return 'lab'
+  }
   return location.hash === '#open' || location.hash.startsWith(SHARE_PREFIX) ? 'open' : 'seal'
 }
 
@@ -56,7 +64,8 @@ for (const mode of MODES) {
   })
   tabs[mode].addEventListener('keydown', (event) => {
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-      const other: Mode = mode === 'seal' ? 'open' : 'seal'
+      const step = event.key === 'ArrowRight' ? 1 : MODES.length - 1
+      const other = MODES[(MODES.indexOf(mode) + step) % MODES.length]
       location.hash = other
       tabs[other].focus()
       event.preventDefault()
@@ -742,3 +751,101 @@ function loadSharedLink(): void {
 }
 
 loadSharedLink()
+
+// ---------- Cipher Lab: the classic ciphers, and how fast they crack ----------
+
+const labForm = byId('lab-form', HTMLFormElement)
+const labShiftRow = byId('lab-shift-row', HTMLDivElement)
+const labShift = byId('lab-shift', HTMLInputElement)
+const labShiftValue = byId('lab-shift-value', HTMLOutputElement)
+const labInput = byId('lab-input', HTMLTextAreaElement)
+const labError = byId('lab-error', HTMLParagraphElement)
+const labResult = byId('lab-result', HTMLElement)
+const labOutput = byId('lab-output', HTMLDivElement)
+const labCrack = byId('lab-crack', HTMLElement)
+const labCrackExplain = byId('lab-crack-explain', HTMLParagraphElement)
+const labGuesses = byId('lab-guesses', HTMLOListElement)
+const GUESSES_SHOWN = 5
+
+wireCopyButton(byId('lab-copy', HTMLButtonElement), byId('lab-copy-status', HTMLParagraphElement), () => ({
+  ok: true,
+  value: labOutput.textContent ?? '',
+}))
+
+/** The checked value of a radio group in the Lab form. */
+function radioValue(name: string): string {
+  const group = labForm.elements.namedItem(name)
+  return group instanceof RadioNodeList ? group.value : ''
+}
+
+/** One line of the crack list: a label ("Shift 3") and the text it gives. */
+function guessItem(label: string, text: string, best: boolean): HTMLLIElement {
+  const item = document.createElement('li')
+  const name = document.createElement('span')
+  name.className = 'guess-label'
+  name.textContent = label
+  const value = document.createElement('span')
+  value.className = best ? 'guess-text ink' : 'guess-text'
+  value.textContent = text // textContent: pasted text is never treated as HTML
+  item.append(name, value)
+  return item
+}
+
+function renderLab(): void {
+  const cipher = radioValue('lab-cipher')
+  const direction: Direction = radioValue('lab-direction') === 'decode' ? 'decode' : 'encode'
+  const shift = Number(labShift.value)
+  if (!isClassicAlgorithm(cipher)) {
+    return
+  }
+  labShiftRow.hidden = cipher !== 'Caesar'
+  labShiftValue.textContent = String(shift)
+  labError.textContent = ''
+  labResult.hidden = true
+  labCrack.hidden = true
+  labGuesses.replaceChildren()
+
+  const text = labInput.value
+  if (text === '') {
+    return
+  }
+  const result = runCipher(cipher, direction, text, shift)
+  if (!result.ok) {
+    labError.textContent = result.error
+    return
+  }
+  labOutput.textContent = result.value
+  labResult.hidden = false
+
+  // The crack always works on the scrambled side: the result when encoding, the text when decoding
+  const scrambled = direction === 'encode' ? result.value : text
+  const plain = direction === 'encode' ? text : result.value
+  if (cipher === 'Caesar') {
+    const guesses = crackCaesar(scrambled)
+    if (guesses.length === 0) {
+      labCrackExplain.textContent = 'Nothing to crack: Caesar only changes the letters A to Z.'
+    } else {
+      const letters = letterCounts(scrambled).reduce((sum, n) => sum + n, 0)
+      labCrackExplain.textContent =
+        `ghostink tried all 26 shifts on the ${direction === 'encode' ? 'result' : 'text'} and ranked them by how much the letters look like English, without knowing the shift.` +
+        (letters < MIN_CRACK_LETTERS
+          ? ` With only ${letters} letters the ranking is often wrong. Longer English text usually puts the right shift first, but no ranking is guaranteed.`
+          : '')
+      labGuesses.replaceChildren(
+        ...guesses.slice(0, GUESSES_SHOWN).map((guess, i) => guessItem(`Shift ${guess.shift}`, guess.text, i === 0)),
+      )
+    }
+  } else if (cipher === 'Reverse') {
+    labCrackExplain.textContent = "There's no key to guess: reading it backwards undoes it."
+    labGuesses.replaceChildren(guessItem('Backwards', plain, true))
+  } else {
+    labCrackExplain.textContent = "There's no key at all: Base64 is a public standard, and every computer can decode it."
+    labGuesses.replaceChildren(guessItem('Decoded', plain, true))
+  }
+  labCrack.hidden = false
+}
+
+labForm.addEventListener('input', renderLab)
+labForm.addEventListener('change', renderLab)
+labForm.addEventListener('submit', (event) => event.preventDefault())
+renderLab()

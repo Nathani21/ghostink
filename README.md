@@ -28,11 +28,12 @@ Hiding a message in a photo or in text hides it from people, not from tools: sta
 - **Open:** paste a sealed message and the password to read it
 - A wrong password and a changed message give the same error, so neither gives the other away
 - A hint for short passwords, Show/Hide for password fields, and Copy buttons
-- Light and dark mode (follows your system), works on phones, keyboard friendly, links to each tab (`#seal`, `#open`)
+- Light and dark mode (follows your system), works on phones, keyboard friendly, links to each tab (`#seal`, `#open`, `#lab`)
 - **Share link:** a link that opens ghostink with the sealed message filled in. The message sits after the `#`, which browsers never send to a server, and the password is never in it
 - **QR code:** a QR code of the share link. Scan it with a phone camera to open ghostink with the message filled in, or download it as a PNG
 - **Hide in a photo:** hide the sealed message in any photo. ghostink saves a PNG copy in which each colour changes by at most 1 out of 255, which nobody can see. Photos over 2,048 pixels on the long side are scaled down first, and transparent areas become white. **Open from a photo** finds the message again. Send the PNG as a file: chat apps that compress photos erase the hidden message
 - **Ghost QR:** a QR code that opens an ordinary link of your choice when scanned, with the sealed message hidden in its pixels. Open from a photo finds it. Downloads have plain names (`photo.png`, `qr-code.png`)
+- **Cipher Lab:** the Caesar, Reverse and Base64 ciphers from ghostink's first version, encoding and decoding as you type. **Crack it** tries all 26 Caesar shifts without knowing the key and ranks them by how English the letters look, so you can watch a "secret" fall in an instant. Reverse and Base64 have no key at all
 - **Hide in text:** hide the sealed message as invisible characters after the first word of any ordinary text. The text looks exactly the same; paste it into **Open** to read the message. Some apps remove invisible characters or count them toward a length limit, so check once after sending
 
 ## How it works
@@ -69,6 +70,10 @@ ghostink draws the QR code for your link itself, 8 pixels per square (more if th
 
 Each bit of the sealed message, with its length first, becomes one of two characters that draw nothing: ZERO WIDTH NON-JOINER (U+200C) for 0 and ZERO WIDTH JOINER (U+200D) for 1. Persian, Indic scripts and emoji need both, so apps have good reason to keep them. They go right after the first word, 8 per byte, so a short message adds several hundred invisible characters (at most 32,768). Open looks for the longest run of them in whatever you paste, so the text can be quoted or forwarded inside a longer message.
 
+### Cracking Caesar
+
+Caesar has only 26 possible shifts, so the Lab undoes all of them and scores each result by comparing its letter counts with how often each letter appears in English (a chi-squared test: E is about 12.7% of English letters, Z under 0.1%). The most English-looking result is usually the message once there are 20 or more letters; with fewer, the Lab says the ranking may be wrong.
+
 ## Run it locally
 
 Requires Node 26.
@@ -84,11 +89,12 @@ npm run dev
 npm test
 ```
 
-329 tests cover the encryption (round trips, every single-byte change, every truncation, wrong passwords, broken characters), the classic ciphers, hiding in photos, ghost QR codes and text, PNG files, QR codes, share links, and the form checks. CI runs them, plus a type-check and build, on every pull request.
+356 tests cover the encryption (round trips, every single-byte change, every truncation, wrong passwords, broken characters), the classic ciphers and cracking Caesar, hiding in photos, ghost QR codes and text, PNG files, QR codes, share links, and the form checks. CI runs them, plus a type-check and build, on every pull request.
 
 ## Roadmap
 
-- A Cipher Lab: the classic Caesar, Reverse and Base64 encodings, and how to crack them
+- A decoy password that opens a harmless message instead of the real one
+- A light/dark switch on the page (it follows your system today)
 
 ## Credits
 

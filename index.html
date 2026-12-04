@@ -19,6 +19,7 @@
       <div class="modes" role="tablist" aria-label="What do you want to do?">
         <button type="button" role="tab" id="tab-seal" aria-controls="panel-seal" aria-selected="true">Seal</button>
         <button type="button" role="tab" id="tab-open" aria-controls="panel-open" aria-selected="false" tabindex="-1">Open</button>
+        <button type="button" role="tab" id="tab-lab" aria-controls="panel-lab" aria-selected="false" tabindex="-1">Lab</button>
       </div>
 
       <section id="panel-seal" class="panel" role="tabpanel" aria-labelledby="tab-seal">
@@ -130,6 +131,51 @@
           </div>
           <div id="open-output" class="ink message" tabindex="0" dir="auto"></div>
           <p id="open-copy-status" class="status" role="status"></p>
+        </section>
+      </section>
+
+      <section id="panel-lab" class="panel" role="tabpanel" aria-labelledby="tab-lab" hidden>
+        <form id="lab-form" class="sheet" novalidate>
+          <p class="note lab-intro">The ciphers from ghostink's first version. They hide text from a glance, not from anyone who tries. Encode something, then watch it get cracked.</p>
+
+          <fieldset class="choice">
+            <legend>Cipher</legend>
+            <label><input type="radio" name="lab-cipher" value="Caesar" checked /> Caesar</label>
+            <label><input type="radio" name="lab-cipher" value="Reverse" /> Reverse</label>
+            <label><input type="radio" name="lab-cipher" value="Base64" /> Base64</label>
+          </fieldset>
+
+          <fieldset class="choice">
+            <legend>Direction</legend>
+            <label><input type="radio" name="lab-direction" value="encode" checked /> Encode</label>
+            <label><input type="radio" name="lab-direction" value="decode" /> Decode</label>
+          </fieldset>
+
+          <div id="lab-shift-row" class="shift-row">
+            <label for="lab-shift">Shift</label>
+            <input id="lab-shift" type="range" min="1" max="25" value="3" />
+            <output id="lab-shift-value" for="lab-shift">3</output>
+          </div>
+
+          <label for="lab-input">Text</label>
+          <textarea id="lab-input" rows="4" dir="auto" spellcheck="false"></textarea>
+          <p id="lab-error" class="error" role="alert"></p>
+        </form>
+
+        <section id="lab-result" class="result" aria-labelledby="lab-result-title" hidden>
+          <div class="result-head">
+            <h2 id="lab-result-title">Result</h2>
+            <button type="button" class="copy" id="lab-copy">Copy</button>
+          </div>
+          <div id="lab-output" class="ink message" tabindex="0" dir="auto"></div>
+          <p id="lab-copy-status" class="status" role="status"></p>
+        </section>
+
+        <section id="lab-crack" class="result" aria-labelledby="lab-crack-title" hidden>
+          <h2 id="lab-crack-title">Crack it</h2>
+          <p id="lab-crack-explain" class="note"></p>
+          <ol id="lab-guesses" class="guesses"></ol>
+          <p class="note">A sealed message has no shortcut like this: without the password, all anyone can do is guess passwords, and each guess costs 600,000 rounds of work. <a href="#seal">Seal a message</a></p>
         </section>
       </section>
 
