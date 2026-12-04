@@ -829,7 +829,7 @@ function renderLab(): void {
       labCrackExplain.textContent =
         `ghostink tried all 26 shifts on the ${direction === 'encode' ? 'result' : 'text'} and ranked them by how much the letters look like English, without knowing the shift.` +
         (letters < MIN_CRACK_LETTERS
-          ? ` With only ${letters} letters the ranking is often wrong; longer text cracks every time.`
+          ? ` With only ${letters} letters the ranking is often wrong. Longer English text usually puts the right shift first, but no ranking is guaranteed.`
           : '')
       labGuesses.replaceChildren(
         ...guesses.slice(0, GUESSES_SHOWN).map((guess, i) => guessItem(`Shift ${guess.shift}`, guess.text, i === 0)),
