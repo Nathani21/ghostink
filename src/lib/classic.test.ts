@@ -5,6 +5,7 @@ import {
   base64ToBytes,
   caesarDecrypt,
   caesarEncrypt,
+  hasLoneSurrogate,
   isClassicAlgorithm,
   makePackage,
   openPackage,
@@ -97,6 +98,10 @@ describe('base64', () => {
       expect(base64Decode(text).ok).toBe(false)
     },
   )
+
+  it.each(['\uD800', 'a\uDE00b', '😀\uD800'])('refuses to encode %j, which has half an emoji', (text) => {
+    expect(() => base64Encode(text)).toThrow('lone surrogate')
+  })
 
   it('rejects bytes that are not UTF-8', () => {
     // "/w==" decodes to the single byte 0xFF
@@ -239,4 +244,17 @@ describe('openPackage rejects bad packages', () => {
       value: { text: 'abc', algorithm: 'Caesar', shift: 0 },
     })
   })
+})
+
+describe('hasLoneSurrogate', () => {
+  it.each(['', 'plain', 'Café', '😀', 'a😀b👨‍👩‍👧'])('accepts %j', (text) => {
+    expect(hasLoneSurrogate(text)).toBe(false)
+  })
+
+  it.each(['\uD800', '\uDC00', 'a\uD83Db', 'a\uDE00b', '\uDE00\uD83D', '😀\uD800'])(
+    'finds the lone surrogate in %j',
+    (text) => {
+      expect(hasLoneSurrogate(text)).toBe(true)
+    },
+  )
 })

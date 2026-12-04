@@ -19,7 +19,7 @@
  * any header byte also makes opening fail.
  */
 
-import { base64ToBytes, bytesToBase64 } from './classic'
+import { base64ToBytes, bytesToBase64, hasLoneSurrogate } from './classic'
 import type { Result } from './classic'
 
 /** OWASP's recommended minimum for PBKDF2-HMAC-SHA256 (checked Nov 2026). */
@@ -71,15 +71,6 @@ export function base64UrlToBytes(text: string): Result<Uint8Array<ArrayBuffer>> 
     return bytes
   }
   return { ok: true, value: new Uint8Array(bytes.value) }
-}
-
-// A lone half of a surrogate pair (e.g. "\uD800") is not real text. TextEncoder would turn it
-// into U+FFFD, so the message would change and different passwords would give the same key.
-const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/
-
-/** True if `text` contains half of a surrogate pair on its own. */
-export function hasLoneSurrogate(text: string): boolean {
-  return LONE_SURROGATE.test(text)
 }
 
 // Accented letters can be typed as one character or two (e + accent); NFC makes them match

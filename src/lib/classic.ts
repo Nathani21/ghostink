@@ -26,6 +26,16 @@ const UPPER_A = 'A'.charCodeAt(0)
 // Standard Base64 with correct padding; no whitespace or other characters.
 const STRICT_BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/
 
+// A lone half of a surrogate pair (e.g. "\uD800") is not real text. TextEncoder would turn it
+// into U+FFFD, so the text would change: a sealed message would open differently, and
+// different passwords would give the same key.
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/
+
+/** True if `text` contains half of a surrogate pair on its own. */
+export function hasLoneSurrogate(text: string): boolean {
+  return LONE_SURROGATE.test(text)
+}
+
 /** True if `value` is one of the three classic algorithm names. */
 export function isClassicAlgorithm(value: unknown): value is ClassicAlgorithm {
   return value === 'Caesar' || value === 'Reverse' || value === 'Base64'
@@ -96,8 +106,16 @@ export function base64ToBytes(text: string): Result<Uint8Array> {
   return { ok: true, value: bytes }
 }
 
-/** Encode text as UTF-8, then Base64. */
+/**
+ * Encode text as UTF-8, then Base64. RangeError for text with a lone surrogate
+ * (half of an emoji), which UTF-8 can't hold: TextEncoder would quietly turn it into
+ * U+FFFD, so decoding wouldn't give the same text back. Check user text with
+ * `hasLoneSurrogate` first (the Cipher Lab does, in `runCipher`).
+ */
 export function base64Encode(message: string): string {
+  if (hasLoneSurrogate(message)) {
+    throw new RangeError('Text has a lone surrogate')
+  }
   return bytesToBase64(new TextEncoder().encode(message))
 }
 

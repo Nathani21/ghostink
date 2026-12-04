@@ -10,7 +10,6 @@ import {
   WRONG_PASSWORD_OR_CHANGED,
   base64UrlToBytes,
   bytesToBase64Url,
-  hasLoneSurrogate,
   seal,
   unseal,
 } from './seal'
@@ -116,19 +115,6 @@ describe('seal and unseal', () => {
     expect(Array.from(bytes.slice(24, 36))).toEqual(Array.from({ length: 12 }, (_, i) => i + 17)) // nonce
     expect(bytes.length).toBe(36 + 5 + 16) // header + "hello" + tag
   })
-})
-
-describe('hasLoneSurrogate', () => {
-  it.each(['', 'plain', 'Café', '😀', 'a😀b👨‍👩‍👧'])('accepts %j', (text) => {
-    expect(hasLoneSurrogate(text)).toBe(false)
-  })
-
-  it.each(['\uD800', '\uDC00', 'a\uD83Db', 'a\uDE00b', '\uDE00\uD83D', '😀\uD800'])(
-    'finds the lone surrogate in %j',
-    (text) => {
-      expect(hasLoneSurrogate(text)).toBe(true)
-    },
-  )
 })
 
 describe('seal rejects bad input', () => {
