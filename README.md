@@ -16,7 +16,7 @@ R0kBAQAJJ8B3gNRF1p5SEBE4_UJEqpQ4mKmqqe8UYRv7BKMXdGs2eukaxAA0NAl593aWeM1SjfvfJqTT
 
 ## Your data
 
-Everything happens in your browser. Your message and password are never sent anywhere or saved: there is no server code and no database, and the site's Content-Security-Policy only lets the page talk to itself.
+Everything happens in your browser. Your message and password are never sent anywhere or saved: there is no server code and no database, and the site's Content-Security-Policy only lets the page talk to itself. The only thing ghostink keeps is a Light or Dark choice, in your own browser's storage.
 
 The encryption is real (AES-256-GCM via the browser's Web Crypto), but this is a learning project that hasn't been audited. Don't trust it with anything that would hurt you if it leaked.
 
@@ -28,7 +28,7 @@ Hiding a message in a photo or in text hides it from people, not from tools: sta
 - **Open:** paste a sealed message and the password to read it
 - A wrong password and a changed message give the same error, so neither gives the other away
 - A hint for short passwords, Show/Hide for password fields, and Copy buttons
-- Light and dark mode (follows your system), works on phones, keyboard friendly, links to each tab (`#seal`, `#open`, `#lab`)
+- Light and dark mode: **Auto** follows your system, or pick **Light** or **Dark** (remembered in this browser only). Works on phones, keyboard friendly, links to each tab (`#seal`, `#open`, `#lab`)
 - **Share link:** a link that opens ghostink with the sealed message filled in. The message sits after the `#`, which browsers never send to a server, and the password is never in it
 - **QR code:** a QR code of the share link. Scan it with a phone camera to open ghostink with the message filled in, or download it as a PNG
 - **Hide in a photo:** hide the sealed message in any photo. ghostink saves a PNG copy in which each colour changes by at most 1 out of 255, which nobody can see. Photos over 2,048 pixels on the long side are scaled down first, and transparent areas become white. **Open from a photo** finds the message again. Send the PNG as a file: chat apps that compress photos erase the hidden message
@@ -89,12 +89,11 @@ npm run dev
 npm test
 ```
 
-356 tests cover the encryption (round trips, every single-byte change, every truncation, wrong passwords, broken characters), the classic ciphers and cracking Caesar, hiding in photos, ghost QR codes and text, PNG files, QR codes, share links, and the form checks. CI runs them, plus a type-check and build, on every pull request.
+370 tests cover the encryption (round trips, every single-byte change, every truncation, wrong passwords, broken characters), the classic ciphers and cracking Caesar, hiding in photos, ghost QR codes and text, PNG files, QR codes, share links, the theme switch, and the form checks. CI runs them, plus a type-check and build, on every pull request.
 
 ## Roadmap
 
 - A decoy password that opens a harmless message instead of the real one
-- A light/dark switch on the page (it follows your system today)
 
 ## Credits
 
