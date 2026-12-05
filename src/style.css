@@ -27,6 +27,14 @@
   background: var(--paper);
 }
 
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
 *,
 *::before,
 *::after {
@@ -49,6 +57,52 @@ body {
 }
 
 /* ---------- Masthead ---------- */
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.theme-switch {
+  display: flex;
+  width: fit-content;
+  margin: 0 0 1.75rem auto;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+.theme-switch label {
+  position: relative;
+  padding: 0.2rem 0.8rem;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.theme-switch input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.theme-switch label:has(input:checked) {
+  background: var(--lamp);
+  color: var(--on-lamp);
+}
+
+.theme-switch label:has(input:focus-visible) {
+  outline: 3px solid var(--lamp);
+  outline-offset: 2px;
+}
 
 .wordmark {
   margin: 0;

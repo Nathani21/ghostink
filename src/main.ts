@@ -13,6 +13,8 @@ import { hideSealed, revealSealed } from './lib/stego'
 import { checkGhostLink, makeGhostImage } from './lib/ghost'
 import { hideInText, revealFromText } from './lib/invisible'
 import { MIN_CRACK_LETTERS, crackCaesar, letterCounts, runCipher } from './lib/lab'
+import { THEME_COLORS, THEME_KEY, parseTheme } from './lib/theme'
+import type { Theme } from './lib/theme'
 import type { Direction } from './lib/lab'
 
 /** Find an element by id, or fail loudly if the page and the code disagree. */
@@ -849,3 +851,58 @@ labForm.addEventListener('input', renderLab)
 labForm.addEventListener('change', renderLab)
 labForm.addEventListener('submit', (event) => event.preventDefault())
 renderLab()
+
+// ---------- Theme: Auto follows the system; Light and Dark are remembered ----------
+
+const themeSwitch = document.querySelector('.theme-switch')
+const themeColorTags = Array.from(document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'))
+const systemColors = themeColorTags.map((tag) => tag.content)
+
+/** The saved theme; "auto" if there is none or storage is blocked. */
+function savedTheme(): Theme {
+  try {
+    return parseTheme(localStorage.getItem(THEME_KEY))
+  } catch {
+    return 'auto'
+  }
+}
+
+function applyTheme(theme: Theme): void {
+  if (theme === 'auto') {
+    delete document.documentElement.dataset.theme
+  } else {
+    document.documentElement.dataset.theme = theme
+  }
+  // The browser bar follows the page: one colour when forced, the system's otherwise
+  themeColorTags.forEach((tag, i) => {
+    tag.content = theme === 'auto' ? systemColors[i] : THEME_COLORS[theme]
+  })
+}
+
+function saveTheme(theme: Theme): void {
+  try {
+    if (theme === 'auto') {
+      localStorage.removeItem(THEME_KEY)
+    } else {
+      localStorage.setItem(THEME_KEY, theme)
+    }
+  } catch {
+    // Storage blocked: the choice still applies until the page is closed
+  }
+}
+
+if (themeSwitch instanceof HTMLFieldSetElement) {
+  const current = savedTheme()
+  const radio = themeSwitch.querySelector<HTMLInputElement>(`input[value="${current}"]`)
+  if (radio !== null) {
+    radio.checked = true
+  }
+  applyTheme(current)
+  themeSwitch.addEventListener('change', (event) => {
+    if (event.target instanceof HTMLInputElement) {
+      const theme = parseTheme(event.target.value)
+      applyTheme(theme)
+      saveTheme(theme)
+    }
+  })
+}

@@ -7,11 +7,18 @@
     <meta name="theme-color" content="#f3f2f8" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#17132b" media="(prefers-color-scheme: dark)" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script src="/theme.js"></script>
     <title>ghostink</title>
   </head>
   <body>
     <main class="page">
       <header class="masthead">
+        <fieldset class="theme-switch">
+          <legend class="visually-hidden">Theme</legend>
+          <label><input type="radio" name="theme" value="auto" checked />Auto</label>
+          <label><input type="radio" name="theme" value="light" />Light</label>
+          <label><input type="radio" name="theme" value="dark" />Dark</label>
+        </fieldset>
         <h1 class="wordmark">ghostink</h1>
         <p class="lede">Seal a message with a password. Only someone with the password can read it.</p>
       </header>
